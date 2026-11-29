@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { onSheetOpen } from './modalStack';
 
 // A plain message that appears and goes: no button, no Undo (June, 2026-11-17).
 // Lidd had no toast; this is it, message only.
@@ -6,6 +7,7 @@ import { useEffect, useRef } from 'react';
 // - Stays at least 5 s, and the clock **pauses while the page is hidden**: it
 //   restarts in full when the app comes back, so a message shown just before
 //   backgrounding is still there to read.
+// - Goes as soon as a sheet opens over it (`onSheetOpen`).
 // - `role="status"` + `aria-live="polite"`: announced without taking focus.
 // - `absolute`, never `fixed`, against the app root (viewport-architecture),
 //   offset from the bottom the way the nav is measured — 4.5rem of nav plus a
@@ -38,9 +40,14 @@ export function Toast({ message, onDone, lift = false }: {
     };
     if (document.visibilityState !== 'hidden') start();
     document.addEventListener('visibilitychange', onVisibility);
+    // A sheet opening over the message ends it (June, 2026-11-29): the toast
+    // sits above every sheet, so it would otherwise cover the sheet's rows
+    // ("End attack" in the action sheet) for the rest of its 5 s.
+    const stopListening = onSheetOpen(() => onDoneRef.current());
     return () => {
       window.clearTimeout(timer);
       document.removeEventListener('visibilitychange', onVisibility);
+      stopListening();
     };
   }, [message]);
 

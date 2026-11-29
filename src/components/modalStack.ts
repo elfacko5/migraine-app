@@ -25,6 +25,16 @@ const touched = new Map<Element, { inert: boolean; hidden: string | null }>();
 const byDomOrder = (a: Element, b: Element) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1);
 const isClosedSheet = (el: Element) => el.hasAttribute('data-sheet') && !openSheets.includes(el as HTMLElement);
 export const topSheet = () => [...openSheets].sort(byDomOrder).pop();
+
+// Told whenever an overlay opens. The toast listens so its message goes when
+// a sheet opens over it rather than sitting on top of that sheet's rows
+// (June, 2026-11-29). Fires only on open: a toast shown while a sheet is
+// already up ("You already have …" in the medication editor) stays.
+const openListeners = new Set<() => void>();
+export function onSheetOpen(listener: () => void): () => void {
+  openListeners.add(listener);
+  return () => { openListeners.delete(listener); };
+}
 function syncModal() {
   touched.forEach((v, el) => {
     // An overlay that has closed since is React's again: writing back what it
@@ -72,6 +82,7 @@ export function useModalStack(open: boolean, ref: React.RefObject<HTMLElement | 
     if (!open || !el) return;
     openSheets.push(el);
     syncModal();
+    openListeners.forEach((listener) => listener());
     return () => {
       openSheets.splice(openSheets.indexOf(el), 1);
       syncModal();
