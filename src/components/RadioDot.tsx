@@ -8,10 +8,10 @@
 // and to a screen reader. Single-choice rows are now `role="radiogroup"` with
 // `role="radio"` + `aria-checked`, and show this mark.
 //
-// Same rules as `ChipCheck`, for the same reasons: the state must not rest on
+// Like `ChipCheck`, the state must not rest on
 // colour alone (the tint delta is ~1.4:1), so the dot carries it; the ring is
-// **always rendered** so a chip is the same width selected or not and a
-// wrapped row never reflows; sized in `em` to track the text-size control;
+// **always rendered** (unlike `ChipCheck`'s slot, it's a visible empty circle)
+// so a chip is the same width selected or not; sized in `em` to track the text-size control;
 // `currentColor`, so it follows the chip's own label colour.
 export function RadioDot({ selected }: { selected: boolean }) {
   return (

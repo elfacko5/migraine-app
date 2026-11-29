@@ -168,7 +168,7 @@ export function SettingsGroup({ children, raised = false }: { children: React.Re
 /**
  * A v3 radio tile. Selected is a 2px accent ring **and** a filled radio mark in
  * the corner, so the state never rests on colour — and the mark's slot is
- * always drawn, `ChipCheck`'s rule, so nothing shifts as the choice moves.
+ * always drawn, so nothing shifts as the choice moves.
  * A ring, never a border: rings take no layout space.
  */
 export function OptionTile({ selected, onSelect, className = '', style, compact = false, children }: {

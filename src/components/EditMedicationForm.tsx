@@ -296,7 +296,7 @@ export function EditMedicationForm({ medication: original, library, guides, atta
             <button type="button" aria-pressed={alsoOthers} onClick={() => setAlsoOthers((v) => !v)}
               className={`tap-44-y flex min-h-[3.5rem] w-full items-center gap-3 rounded-control px-control-x text-left ${chipClass(alsoOthers)}`}>
               <span className="min-w-0 flex-1 text-base">{`Change the other ${original.name} ${others.length === 1 ? 'entry' : 'entries'} too`}</span>
-              <ChipCheck selected={alsoOthers} />
+              <ChipCheck selected={alsoOthers} reserve />
             </button>
           )}
         </div>

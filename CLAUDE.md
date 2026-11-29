@@ -108,7 +108,7 @@ Dark is default. `color-scheme: dark` globally. **Never use `dark:` prefixes.** 
 - Three token values deliberately differ from the dossier's — don't "restore" them.
 - No purple or blue, no drop shadows.
 
-**Selected chips:** `ChipCheck` glyph (always rendered at `opacity-0` when unselected for stable width). `RadioDot` for pick-one rows (`role="radiogroup"`); `ChipCheck` for pick-any (`aria-pressed`). `.tap-44` for small controls with room; `.tap-44-y` for chips in rows. Both states use `ring`, never `border`.
+**Selected chips:** `ChipCheck` glyph, drawn only when selected — chips hug their label and a row may hop on tap (2026-11-29; `reserve` keeps the slot for full-width rows). `RadioDot` for pick-one rows (`role="radiogroup"`); `ChipCheck` for pick-any (`aria-pressed`). `.tap-44` for small controls with room; `.tap-44-y` for chips in rows. Both states use `ring`, never `border`.
 
 **SVG/Recharts mirror tokens by hand** — theme-aware functions via `useUiTheme()`. Change a token → change these too: `headDiagram.ts`, `SeverityChart.tsx`, `SeverityBreakdown.tsx`, `HeadHeatmap.tsx`, `StatsView.tsx`, `AreaSeverityPicker.tsx`. Plus `Color.liddSeverity` in the widget extension.
 

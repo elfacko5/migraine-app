@@ -178,8 +178,7 @@ function MigraineWeek({ attacks }: { attacks: Attack[] }) {
           quieter, and the strip is labelled "the last seven days" already.
 
           The dot's slot is always rendered, at `opacity-0` when there was no
-          attack, so a row of dates doesn't shift as the marks come and go —
-          the rule `ChipCheck` follows for the same reason. */}
+          attack, so a row of dates doesn't shift as the marks come and go. */}
       <div className="space-y-2">
         <div className="flex gap-1.5">
           {days.map((d) => (

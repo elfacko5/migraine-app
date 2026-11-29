@@ -16,18 +16,22 @@
 // The mark carries the state instead: `accent-light` on the selected tint
 // measures 4.68:1, so it passes as a graphical object with no palette change.
 //
-// **The slot is always rendered, at `opacity-0` when unselected.** A check
-// that appears on tap makes the chip wider than its unselected self, so a
-// wrapped row reflows on every toggle — the same failure as the "Woke up with
-// this migraine" toggle that changed height as it toggled, and the reason
-// every chip state here is a ring rather than a border. Reserving the space
-// costs ~0.875em per chip and nothing moves.
+// **Drawn only when selected** (2026-11-29, Sunny's call, every chip). It used
+// to be always rendered at `opacity-0` so a wrapped row never reflowed on
+// tap, but that left a blank ~0.875em on the right of every unselected chip
+// and none of them looked centred on their label. Chips now hug their label
+// and a row may hop when one is picked — accepted knowingly.
+//
+// `reserve` keeps the old behaviour for a full-width row (EditMedicationForm's
+// "change the other entries too"), where the slot is out at the right edge
+// and dropping it would only let the label re-wrap on tap.
 //
 // Sized in `em`, so it tracks the text-size control like the label beside it.
 // The path is Lucide's `check`, inlined unchanged per the icon rule. Stroke 2
 // rather than the nav's 1.8: this renders at roughly 14px where the nav's
 // icons are 24px, and a two-segment mark needs the weight to read at all.
-export function ChipCheck({ selected }: { selected: boolean }) {
+export function ChipCheck({ selected, reserve = false }: { selected: boolean; reserve?: boolean }) {
+  if (!selected && !reserve) return null;
   return (
     <svg
       viewBox="0 0 24 24"

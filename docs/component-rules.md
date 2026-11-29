@@ -24,7 +24,7 @@ Exception: elements with `data-modal-exempt` attribute are never made inert (use
 Pill-shaped toggles with an "Add custom…" button at the end. Visual states come from `chipStyles.ts`:
 
 - **`CHIP_ON`**: selected state — `--color-selected-fill` background, `--color-accent` border, `text-primary font-semibold` label, `ChipCheck` glyph visible.
-- **`CHIP_OFF`**: unselected state — `bg-raised` background, `border-control` border, normal-weight label, `ChipCheck` at `opacity-0` (always rendered for stable width).
+- **`CHIP_OFF`**: unselected state — `bg-raised` background, `border-control` border, normal-weight label, no `ChipCheck` (not rendered, so the chip hugs its label; a wrapped row may hop on tap — accepted 2026-11-29). Full-width toggle rows pass `reserve` to keep the slot.
 
 For pick-one groups (`role="radiogroup"`), use `RadioDot` instead of `ChipCheck`. For pick-any (`aria-pressed`), use `ChipCheck`.
 
