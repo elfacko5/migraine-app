@@ -1,0 +1,88 @@
+<!doctype html>
+<!--
+  Case study §3, Image 4: two shipped Attack detail screens. Left, the plateau
+  attack (shots/08-detail-plateau-full) cropped after Medication: the pain
+  chart and one row per dose. Right, the under-5-minutes attack
+  (shots/09-detail-under-5-minutes) cropped after Medication. Ring positions
+  are in CSS px on 390-wide images; re-check them if either PNG is retaken.
+  Rendered by compose.mjs.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<style>
+@font-face { font-family: Lexend; src: url('../src/assets/fonts/Lexend-Variable.woff2') format('woff2'); font-weight: 100 900; }
+:root { --page: #141311; --text: #cdc7bb; --muted: #a39d92; --strong: #d8d2c6;
+        --rule: #34322e; --accent: #7fa187; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); font-family: Lexend, sans-serif; color: var(--text); }
+.wrap { width: max-content; padding: 64px 64px 56px; }
+
+h1 { margin: 0 0 8px; font-size: 30px; font-weight: 600; color: var(--strong); }
+.lede { margin: 0 0 40px; font-size: 17px; color: var(--muted); max-width: 860px; line-height: 1.5; }
+
+.phones { display: grid; grid-template-columns: 390px 390px; gap: 72px; align-items: start; }
+.col-label { font-size: 13px; font-weight: 500; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 0 0 14px; }
+.frame { position: relative; width: 390px; border-radius: 30px; overflow: hidden; outline: 1px solid var(--rule); }
+.frame img { display: block; width: 390px; }
+.crop-a { height: 800px; }
+.crop-b { height: 676px; }
+
+.m { position: absolute; width: 34px; height: 34px; border-radius: 50%; background: var(--accent); color: #1b1a18;
+     font-weight: 600; font-size: 17px; display: grid; place-items: center; transform: translate(-50%, -50%);
+     box-shadow: 0 0 0 4px rgba(20, 19, 17, .85); }
+.ring { position: absolute; border: 2.5px solid var(--accent); border-radius: 18px; }
+
+.notes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 28px; margin-top: 44px; width: 852px; }
+.note { border-top: 1px solid var(--rule); padding-top: 18px; }
+.note .m { position: static; transform: none; margin-bottom: 14px; box-shadow: none; }
+.note h2 { margin: 0 0 10px; font-size: 18px; font-weight: 600; color: var(--strong); }
+.note p { margin: 0; font-size: 15px; line-height: 1.5; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>What Lidd reports</h1>
+  <p class="lede">Every figure on these two shipped screens is something the person reported, or a count of it.</p>
+
+  <div class="phones">
+    <div>
+      <p class="col-label">An attack with two doses</p>
+      <div class="frame crop-a">
+        <img src="shots/08-detail-plateau-full.png" alt="">
+        <div class="ring" style="left:14px;top:362px;width:362px;height:222px"></div>
+        <div class="m" style="left:22px;top:370px">1</div>
+        <div class="ring" style="left:14px;top:642px;width:362px;height:150px"></div>
+        <div class="m" style="left:22px;top:650px">2</div>
+      </div>
+    </div>
+    <div>
+      <p class="col-label">An attack under 5 minutes</p>
+      <div class="frame crop-b">
+        <img src="shots/09-detail-under-5-minutes.png" alt="">
+        <div class="ring" style="left:13px;top:62px;width:364px;height:96px"></div>
+        <div class="m" style="left:20px;top:68px">3</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="notes">
+    <div class="note">
+      <div class="m">1</div>
+      <h2>Only what was logged</h2>
+      <p>One point per reading, “No change” included. Nothing is drawn after the last one.</p>
+    </div>
+    <div class="note">
+      <div class="m">2</div>
+      <h2>“Helped” is worked out</h2>
+      <p>One row per dose, judged from the pain logged about two hours later. Paracetamol: <span style="white-space:nowrap">7 → 7</span>. Sumatriptan: <span style="white-space:nowrap">9 → 4</span>.</p>
+    </div>
+    <div class="note">
+      <div class="m">3</div>
+      <h2>Short attacks are flagged</h2>
+      <p>A 3-minute attack is probably a <span style="white-space:nowrap">mis-tap</span>. Lidd asks whether to keep or delete it, and counts it everywhere until you answer.</p>
+    </div>
+  </div>
+</div>
+</body>
+</html>
