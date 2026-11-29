@@ -10,7 +10,8 @@ import { DateTimeField, type DateTimeFieldHandle } from './DateTimeField';
 import { SunriseIcon } from './icons';
 import { ChipCheck } from './ChipCheck';
 import { DiscardDraftDialog } from './DiscardDraftDialog';
-import { MoreQuestionsFields, OFFER_TITLE, OFFER_SUBHEAD, EXTRAS_TITLE, OFFER_MORE_LABEL, OFFER_SAVE_LABEL } from './MoreQuestions';
+import { MoreQuestionsStep, OFFER_TITLE, OFFER_SUBHEAD, OFFER_MORE_LABEL, OFFER_SAVE_LABEL } from './MoreQuestions';
+import { EXTRA_TITLES, type ExtraStep } from './moreQuestionsSteps';
 
 interface Props {
   recentMeds: Array<{ name: string; dose: string }>;
@@ -46,15 +47,18 @@ const START_OPTIONS: { value: StartMode; label: string }[] = [
   { value: 'manual',   label: 'Pick a time…' },
 ];
 
-const STEP_LABELS = ['When did it start?', 'Where does it hurt?', 'Taken anything?', OFFER_TITLE, EXTRAS_TITLE];
+const EXTRA_STEPS: ExtraStep[] = ['felt', 'also', 'tried'];
+const STEP_LABELS = ['When did it start?', 'Where does it hurt?', 'Taken anything?', OFFER_TITLE, ...EXTRA_STEPS.map((p) => EXTRA_TITLES[p])];
 const STEP_SUBHEADS = [
   undefined,
   'Tap an area, then rate it. Required.',
   'Optional',
   OFFER_SUBHEAD,
   'Optional',
+  'Optional',
+  'Optional',
 ];
-/** Steps 1–3 make the reading; 4 offers more questions, 5 asks them. */
+/** Steps 1–3 make the reading; 4 offers more questions, 5–7 ask them, one per page. */
 const CORE_STEPS = 3;
 const OFFER_STEP = 4;
 
@@ -271,10 +275,9 @@ export function LiveAttackForm({ recentMeds, medications = [], attacks = [], def
           />
         )}
 
-        {step === 5 && (
-          <MoreQuestionsFields
-            idPrefix="live"
-            showFeltLike
+        {step > OFFER_STEP && (
+          <MoreQuestionsStep
+            part={EXTRA_STEPS[step - OFFER_STEP - 1]}
             painQuality={painQuality} onPainQuality={setPainQuality}
             symptomOptions={symptomOptions} symptoms={symptoms} onSymptoms={setSymptoms} onAddSymptom={onAddSymptom}
             reliefOptions={reliefOptions} reliefs={reliefs} onReliefs={setReliefs} onAddRelief={onAddRelief}
@@ -297,7 +300,7 @@ export function LiveAttackForm({ recentMeds, medications = [], attacks = [], def
           disabled={nextDisabled}
           className={`btn-primary btn-cta flex-1 min-w-fit whitespace-nowrap transition-all ${nextDisabled ? '' : 'active:scale-[.99]'}`}
         >
-          {step === OFFER_STEP ? OFFER_SAVE_LABEL : step > OFFER_STEP ? 'Save' : 'Next'}
+          {step === OFFER_STEP ? OFFER_SAVE_LABEL : step === totalSteps ? 'Save' : 'Next'}
         </button>
       </div>
 

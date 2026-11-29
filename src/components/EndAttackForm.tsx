@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Attack, Snapshot } from '../types';
 import { PAIN_QUALITY_OPTIONS, NOTHING_UNUSUAL } from '../types';
-import { isoToLocalInput, localInputToIso, formatDatetime } from '../utils/format';
-import { attackMaxSeverity } from '../utils/stats';
+import { isoToLocalInput, localInputToIso } from '../utils/format';
 import { doseHelpRows, rowEligible, placeDoseOutcomeEvents, type HelpRow } from '../utils/doseOutcomes';
 import { chipClass } from '../utils/chipStyles';
 import { RadioDot } from './RadioDot';
@@ -248,7 +247,7 @@ export function EndAttackForm({ attack, symptoms, reliefs, triggers, onAddSympto
         <div className="mb-5 shrink-0">
           <h1 className="text-[1.625rem] font-semibold leading-tight text-text-primary">{STEP_TITLES[kind]}</h1>
           <p className="mt-1.5 text-sm text-text-secondary">
-            {kind === 'when' && <>Required<span className="text-severity-high ml-0.5">*</span> · started {formatDatetime(attack.snapshots[0].time)} · worst {attackMaxSeverity(attack)}</>}
+            {kind === 'when' && <>Required<span className="text-severity-high ml-0.5">*</span></>}
             {kind === 'help' && 'Optional · for doses already logged this attack'}
             {kind === 'impact' && 'Optional'}
             {kind === 'like' && 'Optional'}

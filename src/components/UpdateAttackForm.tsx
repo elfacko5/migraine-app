@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { type Attack, type Medication, type Snapshot } from '../types';
-import { isoToLocalInput, localInputToIso, formatTime, formatDuration } from '../utils/format';
-import { attackMaxSeverity, FOLLOW_UP_TARGET_MS } from '../utils/stats';
+import { isoToLocalInput, localInputToIso, formatTime } from '../utils/format';
+import { FOLLOW_UP_TARGET_MS } from '../utils/stats';
 import { doseEntryMs, followUpApplies, type SelectedMedication } from '../utils/doseEntries';
 import { peakArea, doseHelpRows, rowEligible, placeDoseOutcomeEvents, type HelpRow } from '../utils/doseOutcomes';
 import { chipClass } from '../utils/chipStyles';
@@ -10,7 +10,8 @@ import { AreaSeverityPicker } from './AreaSeverityPicker';
 import { MedicationEntry } from './MedicationEntry';
 import { DoseOutcomeRow } from './DoseOutcomeRow';
 import { DateTimeField, type DateTimeFieldHandle } from './DateTimeField';
-import { MoreQuestionsFields, OFFER_TITLE, OFFER_SUBHEAD, EXTRAS_TITLE, OFFER_MORE_LABEL, OFFER_SAVE_LABEL } from './MoreQuestions';
+import { MoreQuestionsStep, OFFER_TITLE, OFFER_SUBHEAD, OFFER_MORE_LABEL, OFFER_SAVE_LABEL } from './MoreQuestions';
+import { EXTRA_TITLES, type ExtraStep } from './moreQuestionsSteps';
 import { DiscardDraftDialog } from './DiscardDraftDialog';
 import { lastReading } from '../utils/readings';
 import { editWindows } from '../utils/editWindow';
@@ -183,7 +184,15 @@ export function UpdateAttackForm({ attack, symptoms, reliefs, recentMeds, medica
     return null;
   })();
 
-  const STEPS = ['when', 'now', ...(helpRows.length > 0 ? ['help'] : []), 'meds', 'offer', 'else'] as const;
+  // Only when some dose can be answered or already has an outcome (June,
+  // 2026-11-29). A dose under two hours old can never become askable here —
+  // the update time can't run past now — so a step of nothing but "Too soon
+  // to tell" rows was a screen with nothing to do. When the step does show,
+  // those rows stay in it, saying why they aren't asked.
+  const showHelp = helpRows.some((row) => row.state !== 'too-soon');
+  // "Felt like" is left out on an ended attack past Detail's own answers
+  // window (`feltLikeOpen`).
+  const STEPS = ['when', 'now', ...(showHelp ? ['help'] : []), 'meds', 'offer', ...(feltLikeOpen ? ['felt'] : []), 'also', 'tried'] as const;
   const [stepIndex, setStepIndex] = useState(0);
   const kind = STEPS[stepIndex];
   const totalSteps = STEPS.length;
@@ -293,16 +302,13 @@ export function UpdateAttackForm({ attack, symptoms, reliefs, recentMeds, medica
     );
   }
 
-  const elapsed = formatDuration(attack.snapshots[0].time, new Date(resolvedUpdateMs).toISOString());
-  const worst = attackMaxSeverity(attack);
-
   const STEP_TITLES: Record<string, string> = {
     when: 'When is this update from?',
     now: 'How bad is it now?',
     help: 'Did it help?',
     meds: 'Taken anything since?',
     offer: OFFER_TITLE,
-    else: EXTRAS_TITLE,
+    ...EXTRA_TITLES,
   };
 
   return (
@@ -345,11 +351,11 @@ export function UpdateAttackForm({ attack, symptoms, reliefs, recentMeds, medica
           <div className="min-w-0">
             <h1 className="text-[1.625rem] font-semibold leading-tight text-text-primary">{STEP_TITLES[kind]}</h1>
             {kind !== 'when' && <p className="mt-1.5 text-sm text-text-secondary">
-              {kind === 'now' && <>Required<span className="text-severity-high ml-0.5">*</span> · {elapsed} in · worst {worst}</>}
+              {kind === 'now' && <>Required<span className="text-severity-high ml-0.5">*</span></>}
               {kind === 'help' && 'Optional · for doses already logged this attack'}
               {kind === 'meds' && (lastDose ? `Optional · ${lastDose.name} at ${formatTime(lastDose.time)} is already logged` : 'Optional')}
               {kind === 'offer' && OFFER_SUBHEAD}
-              {kind === 'else' && 'Optional'}
+              {(kind === 'felt' || kind === 'also' || kind === 'tried') && 'Optional'}
             </p>}
           </div>
         </div>
@@ -433,13 +439,12 @@ export function UpdateAttackForm({ attack, symptoms, reliefs, recentMeds, medica
           />
         )}
 
-        {kind === 'else' && (
+        {(kind === 'felt' || kind === 'also' || kind === 'tried') && (
           // "Felt like" during the attack too (2026-11-27): once "Throbbing"
           // left the symptom list, End and Detail were the only places to
           // say it. Pre-filled from the attack — one answer per attack.
-          <MoreQuestionsFields
-            idPrefix="upd"
-            showFeltLike={feltLikeOpen}
+          <MoreQuestionsStep
+            part={kind as ExtraStep}
             painQuality={form.painQuality} onPainQuality={(v) => set('painQuality', v)}
             symptomOptions={symptoms} symptoms={form.symptoms} onSymptoms={(v) => set('symptoms', v)} onAddSymptom={onAddSymptom}
             reliefOptions={reliefs} reliefs={form.reliefs} onReliefs={(v) => set('reliefs', v)} onAddRelief={onAddRelief}
