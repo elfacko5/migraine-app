@@ -7,7 +7,11 @@ import type { SummaryRow } from '../utils/attackSummary';
  *  (a second dose under the first); `srLabel` gives it a term to read. */
 export function SummaryList({ rows }: { rows: SummaryRow[] }) {
   return (
-    <dl className="overflow-hidden rounded-card bg-bg-surface [&>*+*]:border-t [&>*+*]:border-bg-border">
+    // `shrink-0`: both callers put the card in a flex column that scrolls; a
+    // shrinkable card is squeezed to the screen and its `overflow-hidden`
+    // (kept for the rounded corners) cut the last rows off instead of the
+    // column scrolling.
+    <dl className="shrink-0 overflow-hidden rounded-card bg-bg-surface [&>*+*]:border-t [&>*+*]:border-bg-border">
       {rows.map((r) => (
         <div key={r.key} className="flex min-h-14 items-center gap-3 px-4 py-3">
           <dt className="max-w-[45%] shrink-0 text-sm text-text-secondary [overflow-wrap:anywhere]">
