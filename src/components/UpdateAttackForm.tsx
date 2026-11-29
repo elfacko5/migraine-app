@@ -128,7 +128,7 @@ export function UpdateAttackForm({ attack, symptoms, reliefs, recentMeds, medica
     return {
       ...base,
       areas: voiceDraft.areas,
-      meds: voiceMeds(voiceDraft, recentMeds, 'now'),
+      meds: voiceMeds(voiceDraft, 'now'),
       symptoms: voiceDraft.symptoms,
       reliefs: voiceDraft.reliefs,
     };

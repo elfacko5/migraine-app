@@ -25,11 +25,10 @@ import { dayTime, type SummaryRow } from '../utils/attackSummary';
  * The transcript sits under the card, quietly: it is there to check a row
  * against, not to read first.
  */
-export function VoiceReview({ draft, attack, recentMeds, onClose, onSave, onMakeChanges }: {
+export function VoiceReview({ draft, attack, onClose, onSave, onMakeChanges }: {
   draft: VoiceDraft;
   /** The ongoing attack this is an update to, or null for a new attack. */
   attack: Attack | null;
-  recentMeds: Array<{ name: string; dose: string }>;
   onClose: () => void;
   onSave: () => void;
   onMakeChanges: () => void;
@@ -47,8 +46,8 @@ export function VoiceReview({ draft, attack, recentMeds, onClose, onSave, onMake
   // The readings Save will write, so every time shown is the time stored —
   // a dose said before the start is moved to it, and the screen says so.
   const entry = attack
-    ? (({ snapshot, extra }) => ({ snapshot, readings: extra }))(voiceUpdateEntry(draft, attack, recentMeds, nowMs))
-    : (({ snapshot, doseReadings }) => ({ snapshot, readings: doseReadings }))(voiceLogEntry(draft, recentMeds, nowMs));
+    ? (({ snapshot, extra }) => ({ snapshot, readings: extra }))(voiceUpdateEntry(draft, attack, nowMs))
+    : (({ snapshot, doseReadings }) => ({ snapshot, readings: doseReadings }))(voiceLogEntry(draft, nowMs));
   const savedDoses = [entry.snapshot, ...entry.readings]
     .filter((r) => r.medication)
     .map((r) => ({ med: r.medication!, time: r.time }))

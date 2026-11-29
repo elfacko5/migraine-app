@@ -249,6 +249,55 @@ function firstNumberIn(text: string): number | null {
   return NUMBER_WORDS[m[1].toLowerCase()] ?? null;
 }
 
+/**
+ * "850" for "8:50". Dictation drops the colon from a spoken clock time often
+ * enough to matter — "around 850 tonight" left an attack's start unplaced
+ * (2026-11-29). Read as a clock time only where one is plainly meant: after
+ * at/around/about, or before am/pm or a part of day. Never before a unit
+ * ("about 100 mg"), and only when the hour and minutes are real.
+ */
+function joinedClock(text: string): string {
+  return text.replace(
+    /\b(at|around|about)?(\s*)\b(\d{1,2})(\d{2})\b(?!\s*(?:mg|ml|mcg|g|milligrams?|units?)\b)(?=(\s*(?:a\.?m\b|p\.?m\b|in the|this|tonight|last|yesterday))?)/gi,
+    (all, lead: string | undefined, gap: string, h: string, m: string, dayPart: string | undefined) => {
+      if (!lead && !dayPart) return all;
+      if (parseInt(h, 10) > 23 || parseInt(m, 10) > 59) return all;
+      return `${lead ?? ''}${gap}${h}:${m}`;
+    },
+  );
+}
+
+// Words dictation writes in place of a number said straight after a body
+// part: "right forehead sex" (six), "right I ate" (eye eight) — both from one
+// real entry, 2026-11-29. Only taken where a severity sits: straight after an
+// area word, and followed by the end of a clause or the next area, so "from
+// my temple to my eye" keeps its "to".
+const NUMBER_HOMOPHONES: Record<string, string> = {
+  ate: 'eight', sex: 'six', sax: 'six', for: 'four', fore: 'four',
+  to: 'two', too: 'two', won: 'one', then: 'ten',
+};
+const AREA_SAID = '(?:forehead|temple|eye|cheek|cheekbone|jaw|crown|occiput|nape|neck|nose|head)';
+
+/**
+ * Puts back what dictation broke in a pain description, before areas and
+ * severities are read from it:
+ * - "right I ate" → "right eye eight": an "I" straight after a side word and
+ *   before a number is the eye. Only then — "Right, I took…" keeps its "I".
+ * - "forehead sex" → "forehead six" (`NUMBER_HOMOPHONES`).
+ * Lengths change, so this runs on the copy the areas are read from, and
+ * nothing indexes into the original afterwards.
+ */
+function undoMishearings(text: string): string {
+  const homophones = Object.keys(NUMBER_HOMOPHONES).join('|');
+  const numberish = `(?:10|[1-9]|${Object.keys(NUMBER_WORDS).join('|')}|${homophones})`;
+  return text
+    .replace(new RegExp(`\\b(left|right|write|rite)\\s+i\\b(?=\\s+${numberish}\\b)`, 'gi'), '$1 eye')
+    .replace(
+      new RegExp(`\\b(${AREA_SAID})\\s+(${homophones})\\b(?=\\s*(?:[.,;!?]|$|and\\b|left\\b|right\\b|${AREA_SAID}\\b))`, 'gi'),
+      (_all, area: string, word: string) => `${area} ${NUMBER_HOMOPHONES[word.toLowerCase()]}`,
+    );
+}
+
 const COUNT_WORDS = `\\d+|${Object.keys(NUMBER_WORDS).join('|')}|a|an`;
 
 // Clock hours go past ten, unlike severities.
@@ -270,7 +319,7 @@ function countFrom(token: string): number | null {
  * than an obvious blank.
  */
 export function parseStartOffset(text: string, now: number = Date.now()): number | null {
-  const t = text.toLowerCase();
+  const t = joinedClock(text.toLowerCase());
   if (/\bjust started\b|\bjust now\b|\bright now\b|^\s*now\b/.test(t)) return 0;
   if (/\bhalf an hour\b|\bhalf hour\b/.test(t)) return 30;
 
@@ -767,7 +816,8 @@ function doseName(raw: string | undefined): string {
  * An explicit am/pm or part of day ("this morning at 9:20") is the user's own
  * answer and goes through `parseStartOffset` untouched.
  */
-function doseMinutesAgo(text: string, startMinutesAgo: number | null, now: number): number | null {
+function doseMinutesAgo(raw: string, startMinutesAgo: number | null, now: number): number | null {
+  const text = joinedClock(raw);
   const spoken = parseStartOffset(text, now);
   const dayPart = /\b(a\.?m\.?|p\.?m\.?|morning|evening|tonight|afternoon|night|yesterday|noon|midday|midnight)\b/i.test(text)
     || /\d\s*(?:a\.?m|p\.?m)\b/i.test(text);
@@ -948,8 +998,16 @@ export function parseVoiceEntry(rawText: string, opts: VoiceParseOptions, starte
   // Areas are read from a copy with the matched reliefs blanked out — see
   // `maskPhrases`. The sentence-wide severity still comes from the whole text:
   // masking is about *where* a body part was named, not about the numbers.
+  // The sentence-wide severity is read without the symptoms and reliefs in it
+  // ("light sensitivity" read as "light", i.e. mild, and handed the forehead a
+  // 3 nobody said — 2026-11-29), and only up to the medication clause, without
+  // clock times: the "two" of "two tablets" and the "30" of "9:30" are not
+  // pain. The same cut the per-area windows already make.
+  const severityText = maskPhrases(text, [...symptoms, ...reliefs])
+    .split(/\b(?:took|taken|taking|had)\b/i)[0]
+    .replace(/\b\d{1,2}[:.]\d{2}\b/g, ' ');
   const { areas, heard, sideHeard } = extractAreas(
-    maskPhrases(text, reliefs), opts.painAreas, extractSeverity(text),
+    undoMishearings(maskPhrases(text, reliefs)), opts.painAreas, extractSeverity(undoMishearings(severityText)),
   );
   const triggers = extractFromList(text, opts.triggers);
   const medication = extractMedication(text, opts.recentMeds);

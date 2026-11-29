@@ -509,11 +509,11 @@ export default function App() {
   // The voice review's own Save — the same entry "Make changes" then Save
   // would make (`utils/voiceDraftEntry.ts`).
   function saveVoiceLog(draft: VoiceDraft) {
-    const { snapshot, doseReadings } = voiceLogEntry(draft, recentMeds, Date.now());
+    const { snapshot, doseReadings } = voiceLogEntry(draft, Date.now());
     void handleLogSave(snapshot, draft.triggers, defaultNotifConfig, null, draft.wokeWithMigraine, doseReadings);
   }
   function saveVoiceUpdate(draft: VoiceDraft, attack: Attack) {
-    const { snapshot, extra } = voiceUpdateEntry(draft, attack, recentMeds, Date.now());
+    const { snapshot, extra } = voiceUpdateEntry(draft, attack, Date.now());
     handleUpdateFlowSave(snapshot, extra);
   }
 
@@ -905,7 +905,6 @@ export default function App() {
           <VoiceReview
             draft={voiceDraft}
             attack={null}
-            recentMeds={recentMeds}
             onClose={closeLogSheet}
             onSave={() => saveVoiceLog(voiceDraft)}
             onMakeChanges={() => setVoiceEditing(true)}
@@ -953,7 +952,6 @@ export default function App() {
             <VoiceReview
               draft={voiceDraft}
               attack={updateAttack}
-              recentMeds={recentMeds}
               onClose={closeUpdateSheet}
               onSave={() => saveVoiceUpdate(voiceDraft, updateAttack)}
               onMakeChanges={() => setVoiceEditing(true)}

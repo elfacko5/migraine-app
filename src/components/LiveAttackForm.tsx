@@ -83,7 +83,7 @@ export function LiveAttackForm({ recentMeds, medications = [], attacks = [], def
   const [startTime, setStartTime] = useState(() => isoToLocalInput(voiceDraft?.startAt ?? undefined));
   const [wokeWithMigraine, setWokeWithMigraine] = useState(voiceDraft?.wokeWithMigraine ?? false);
   const [areas, setAreas] = useState<Record<string, number>>(voiceDraft?.areas ?? {});
-  const [meds, setMeds] = useState<SelectedMedication[]>(() => (voiceDraft ? voiceMeds(voiceDraft, recentMeds, 'start') : []));
+  const [meds, setMeds] = useState<SelectedMedication[]>(() => (voiceDraft ? voiceMeds(voiceDraft, 'start') : []));
   const [painQuality, setPainQuality] = useState<string[]>([]);
   const [symptoms, setSymptoms] = useState<string[]>(voiceDraft?.symptoms ?? []);
   const [reliefs, setReliefs] = useState<string[]>(voiceDraft?.reliefs ?? []);
