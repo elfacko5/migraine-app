@@ -2540,6 +2540,7 @@ The v4 board (07) reviewed against the shipped screen, then mocked up and rework
 - **Ended in sleep, not a guessed duration.** An estimate would look measured and feed the average and the 4–72 h figure. `wokeAt` is a new field: an upper bound, shown as "up to Xh", left out of length figures. It replaces setting an exact end time on such an attack.
 - **Every dose has a row** (a second dose of a drug used to have none), and says how long after it the second score was read, instead of "at 2 hours" for anything 1–4 h later.
 - **What it was like sits above Where it hurt**, symptoms and reliefs as chips: the old "Also had" text line wasn't recognised as a symptom summary. A block at the top was rejected.
+  - *2026-11-29 (Sunny):* the chips sit on the right like every other value; stacking them under the label put Symptoms and Tried on the left while the other rows read right. Stacking every row was rejected as left-heavy. The label floats, so the first line of chips never runs over it; later lines take the full width, under the label.
 - **Where it hurt uses solid severity boxes**, like the Logs row; `peakShade` is gone. The side glyph is two sages here (grey looked dead), still labelled.
 - **Footer buttons side by side**, wrapping at large text. The v4 pattern library says never two side by side; kept because both labels are short and the screen is long.
 - *Not done:* per-area trend lines in Where it hurt; clamping long voice notes; the Logs filter still uses "A little / A lot" for impact.

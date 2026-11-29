@@ -375,10 +375,10 @@ function WhatItWasLike({ attack, windows, symptoms, reliefs, onEdit }: {
       <Row key="quality" label="Felt like" value={quality.join(', ') || 'Add'} onClick={edit('quality')} />
     ),
     (open || symptoms.length > 0) && (
-      <Row key="symptoms" label="Symptoms" value={symptoms.length ? <MarkChips kind="symptom" names={symptoms} /> : 'Add'} stacked={symptoms.length > 0} onClick={edit('symptoms')} />
+      <Row key="symptoms" label="Symptoms" value={symptoms.length ? <MarkChips kind="symptom" names={symptoms} inline /> : 'Add'} chips={symptoms.length > 0} onClick={edit('symptoms')} />
     ),
     (open || reliefs.length > 0) && (
-      <Row key="reliefs" label="Tried" value={reliefs.length ? <MarkChips kind="relief" names={reliefs} /> : 'Add'} stacked={reliefs.length > 0} onClick={edit('reliefs')} />
+      <Row key="reliefs" label="Tried" value={reliefs.length ? <MarkChips kind="relief" names={reliefs} inline /> : 'Add'} chips={reliefs.length > 0} onClick={edit('reliefs')} />
     ),
     // Read-only, always. Impact is asked once, live, as a step of
     // EndAttackForm; offering it here would invite an answer reconstructed
@@ -407,16 +407,22 @@ function WhatItWasLike({ attack, windows, symptoms, reliefs, onEdit }: {
 
 /** A label and its value. With `onClick` it is a button with a chevron — the
  *  only sign a row can be changed, so a read-only row must have neither.
- *  `stacked` puts the value under the label (chips). */
-function Row({ label, value, stacked = false, onClick }: {
+ *  `chips`: the value is `MarkChips inline`, right-aligned like every other
+ *  value. The label floats left, so the first line of chips never runs over
+ *  it; lines after the first use the full width, under the label (Sunny,
+ *  2026-11-29 — stacking every chip row under its label read left-heavy). */
+function Row({ label, value, chips = false, onClick }: {
   label: string;
   value: React.ReactNode;
-  stacked?: boolean;
+  chips?: boolean;
   onClick?: () => void;
 }) {
-  const body = stacked ? (
-    <span className="flex min-w-0 flex-1 flex-col gap-1.5">
-      <span className="text-sm text-text-secondary">{label}</span>
+  const body = chips ? (
+    // `-mb-1.5` takes back the last chip line's bottom margin. The label's
+    // line height is a chip's height (text-xs line 1.3125rem + py-1), in rem
+    // so the two stay level at every text size.
+    <span className="-mb-1.5 block min-w-0 flex-1 text-right">
+      <span className="float-left mr-1.5 text-sm leading-[1.8125rem] text-text-secondary">{label}</span>
       {value}
     </span>
   ) : (
