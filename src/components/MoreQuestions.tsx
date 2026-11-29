@@ -16,6 +16,11 @@ import { SymptomIcon, ReliefIcon } from './drawnIcons';
 export const OFFER_TITLE = 'Up for a few more questions?';
 export const OFFER_SUBHEAD = 'What it felt like, other symptoms, what you tried. Fine to leave for later.';
 export const EXTRAS_TITLE = 'A few more';
+/** The offer's two buttons answer its question (June, 2026-11-29): a bare
+ *  "Save" / "A few more" didn't say which one ends the flow. The footer wraps
+ *  them onto two rows when both won't fit on one (large text). */
+export const OFFER_MORE_LABEL = 'Yes, a few more';
+export const OFFER_SAVE_LABEL = 'No, save now';
 
 export function MoreQuestionsFields({ idPrefix, showFeltLike, painQuality, onPainQuality, symptomOptions, symptoms, onSymptoms, onAddSymptom, reliefOptions, reliefs, onReliefs, onAddRelief }: {
   idPrefix: string;

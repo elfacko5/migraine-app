@@ -10,7 +10,7 @@ import { DateTimeField, type DateTimeFieldHandle } from './DateTimeField';
 import { SunriseIcon } from './icons';
 import { ChipCheck } from './ChipCheck';
 import { DiscardDraftDialog } from './DiscardDraftDialog';
-import { MoreQuestionsFields, OFFER_TITLE, OFFER_SUBHEAD, EXTRAS_TITLE } from './MoreQuestions';
+import { MoreQuestionsFields, OFFER_TITLE, OFFER_SUBHEAD, EXTRAS_TITLE, OFFER_MORE_LABEL, OFFER_SAVE_LABEL } from './MoreQuestions';
 
 interface Props {
   recentMeds: Array<{ name: string; dose: string }>;
@@ -283,21 +283,21 @@ export function LiveAttackForm({ recentMeds, medications = [], attacks = [], def
       </div>
 
       <div
-        className="flex gap-3 border-t border-bg-border bg-bg-surface px-gutter sm:px-gutter-wide py-3"
+        className="flex flex-wrap gap-3 border-t border-bg-border bg-bg-surface px-gutter sm:px-gutter-wide py-3"
         style={{ paddingBottom: 'calc(0.75rem + env(safe-area-inset-bottom))' }}
       >
         {step === OFFER_STEP && (
-          <button type="button" onClick={() => setStep((s) => s + 1)} className="btn-secondary btn-cta flex-1 transition-colors">
-            A few more
+          <button type="button" onClick={() => setStep((s) => s + 1)} className="btn-secondary btn-cta flex-1 min-w-fit whitespace-nowrap transition-colors">
+            {OFFER_MORE_LABEL}
           </button>
         )}
         <button
           type="button"
           onClick={goNext}
           disabled={nextDisabled}
-          className={`btn-primary btn-cta flex-1 transition-all ${nextDisabled ? '' : 'active:scale-[.99]'}`}
+          className={`btn-primary btn-cta flex-1 min-w-fit whitespace-nowrap transition-all ${nextDisabled ? '' : 'active:scale-[.99]'}`}
         >
-          {step >= OFFER_STEP ? 'Save' : 'Next'}
+          {step === OFFER_STEP ? OFFER_SAVE_LABEL : step > OFFER_STEP ? 'Save' : 'Next'}
         </button>
       </div>
 

@@ -10,7 +10,7 @@ import { AreaSeverityPicker } from './AreaSeverityPicker';
 import { MedicationEntry } from './MedicationEntry';
 import { DoseOutcomeRow } from './DoseOutcomeRow';
 import { DateTimeField, type DateTimeFieldHandle } from './DateTimeField';
-import { MoreQuestionsFields, OFFER_TITLE, OFFER_SUBHEAD, EXTRAS_TITLE } from './MoreQuestions';
+import { MoreQuestionsFields, OFFER_TITLE, OFFER_SUBHEAD, EXTRAS_TITLE, OFFER_MORE_LABEL, OFFER_SAVE_LABEL } from './MoreQuestions';
 import { DiscardDraftDialog } from './DiscardDraftDialog';
 import { lastReading } from '../utils/readings';
 import { editWindows } from '../utils/editWindow';
@@ -448,12 +448,12 @@ export function UpdateAttackForm({ attack, symptoms, reliefs, recentMeds, medica
       </div>
 
       <div
-        className="flex gap-3 border-t border-bg-border bg-bg-surface px-gutter sm:px-gutter-wide py-3"
+        className="flex flex-wrap gap-3 border-t border-bg-border bg-bg-surface px-gutter sm:px-gutter-wide py-3"
         style={{ paddingBottom: 'calc(0.75rem + env(safe-area-inset-bottom))' }}
       >
         {kind === 'offer' && (
-          <button type="button" onClick={() => setStepIndex((s) => s + 1)} className="btn-secondary btn-cta flex-1 transition-colors">
-            A few more
+          <button type="button" onClick={() => setStepIndex((s) => s + 1)} className="btn-secondary btn-cta flex-1 min-w-fit whitespace-nowrap transition-colors">
+            {OFFER_MORE_LABEL}
           </button>
         )}
         <button
@@ -461,9 +461,9 @@ export function UpdateAttackForm({ attack, symptoms, reliefs, recentMeds, medica
           onClick={goNext}
           disabled={nextDisabled}
           title={nextDisabled ? 'Rate at least one pain area first' : undefined}
-          className={`btn-primary btn-cta flex-1 transition-all ${nextDisabled ? '' : 'active:scale-[.99]'}`}
+          className={`btn-primary btn-cta flex-1 min-w-fit whitespace-nowrap transition-all ${nextDisabled ? '' : 'active:scale-[.99]'}`}
         >
-          {kind === 'offer' || stepIndex === totalSteps - 1 ? 'Save' : 'Next'}
+          {kind === 'offer' ? OFFER_SAVE_LABEL : stepIndex === totalSteps - 1 ? 'Save' : 'Next'}
         </button>
       </div>
 
