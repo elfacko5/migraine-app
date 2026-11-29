@@ -11,7 +11,7 @@ import { NothingUnusualChip } from './NothingUnusualChip';
 import { DateTimeField, type DateTimeFieldHandle } from './DateTimeField';
 import { SymptomIcon, ReliefIcon, TriggerIcon } from './drawnIcons';
 import { ConfirmDialog } from './ConfirmDialog';
-import { END_IMPACT_LABELS } from '../utils/impact';
+import { END_IMPACT_ANSWERS } from '../utils/impact';
 
 interface Props {
   attack: Attack;
@@ -203,7 +203,7 @@ export function EndAttackForm({ attack, symptoms, reliefs, triggers, onAddSympto
   const STEP_TITLES: Record<string, string> = {
     when: 'When did it end?',
     help: 'Did it help?',
-    impact: 'How much did the attack stop you?',
+    impact: 'How much did it get in the way?',
     like: 'What was it like?',
     before: 'The two days before',
   };
@@ -322,7 +322,7 @@ export function EndAttackForm({ attack, symptoms, reliefs, triggers, onAddSympto
         )}
 
         {kind === 'impact' && (
-          <div role="radiogroup" aria-label="How much the attack stopped you" className="flex flex-col gap-2.5">
+          <div role="radiogroup" aria-label="How much it got in the way" className="flex flex-col gap-2.5">
             {([0, 1, 2, 3] as const).map((v) => (
               <button
                 key={v}
@@ -333,7 +333,7 @@ export function EndAttackForm({ attack, symptoms, reliefs, triggers, onAddSympto
                 className={`tap-44-y flex min-h-[3.625rem] w-full items-center gap-3 rounded-card px-4 py-2.5 text-left text-base font-medium transition-colors ${chipClass(form.impact === v)}`}
               >
                 <RadioDot selected={form.impact === v} />
-                {END_IMPACT_LABELS[v]}
+                {END_IMPACT_ANSWERS[v]}
               </button>
             ))}
           </div>

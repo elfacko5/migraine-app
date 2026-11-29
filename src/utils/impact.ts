@@ -26,6 +26,20 @@ export const END_IMPACT_LABELS: Record<Impact, string> = {
   3: 'In bed',
 };
 
+// The End flow's own answers (June, 2026-11-29): the short labels above,
+// read under "How much did the attack stop you?", didn't say clearly enough
+// what each one meant — "In bed" in particular read as where you were, not
+// what the attack did. Whole first-person answers to "How much did it get in
+// the way?", one per degree, in the order of the functional-disability scale
+// the four levels come from (none / mild / severe / bed rest). Detail and the
+// Logs filter keep the short labels under their "Stopped you" heading.
+export const END_IMPACT_ANSWERS: Record<Impact, string> = {
+  0: 'I carried on as normal',
+  1: 'I kept going, but slower',
+  2: 'I had to stop what I was doing',
+  3: 'I had to lie down',
+};
+
 // The active-filter chip has no space for a sentence, so it takes the degree
 // and pairs it with a label of its own ("Stopped you: had to stop"). The End
 // flow's words, lowercased, so the chip, the filter and Detail agree
