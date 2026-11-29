@@ -1,6 +1,6 @@
 // Turns a raw dictated transcript (from the Siri Shortcut deep link — see
 // the `voice` query param handling in App.tsx) into a best-effort draft for
-// LogForm/QuickUpdateForm to prefill. This is deliberately low-precision:
+// `VoiceReview` to read back and the v4 flows to prefill. This is deliberately low-precision:
 // simple keyword/substring matching against the user's own chip lists, not
 // real NLP. The raw transcript is always kept verbatim in `note` so nothing
 // said is ever lost even when the structured parse misses something — the
@@ -50,20 +50,31 @@ export interface VoiceDraft {
    */
   severityHeardFor: Record<string, boolean>;
   /**
-   * Minutes before now that the attack started, from Siri's answer to "when
-   * did it start?". `null` means nothing usable was said, and the form keeps
-   * its "Just now" default.
+   * Per area: was its side actually said? False for both halves of a sided
+   * zone named without one — "temple eight" selects Temple left *and* Temple
+   * right, by the rule in docs/voice-parsing.md, and the review screen says
+   * so on the row instead of presenting two temples as heard.
+   */
+  sideHeardFor: Record<string, boolean>;
+  /**
+   * When the attack started (ISO), from Siri's answer to "when did it
+   * start?". `null` means nothing usable was said, and the form keeps its
+   * "Just now" default.
+   *
+   * A clock time rather than "minutes ago": the screen that shows it renders
+   * later than the parse, and working a clock time back out of a rounded
+   * offset showed spoken times a minute early.
    *
    * Parsed from its own answer, never from the pain sentence: "an hour ago"
    * contains a number, and feeding it through the severity parser would record
    * a severity of one.
    */
-  startMinutesAgo: number | null;
+  startAt: string | null;
   /** "I woke up with it" — an onset flag, independent of the start time. */
   wokeWithMigraine: boolean;
   /**
    * The raw answer to "when did it start?", so the review screen can show what
-   * was said when `startMinutesAgo` is null. Otherwise an answer the parser
+   * was said when `startAt` is null. Otherwise an answer the parser
    * didn't understand ("last night") silently displays as "Just now".
    */
   startedText: string;
@@ -254,7 +265,7 @@ function countFrom(token: string): number | null {
  * principle as the severity: a wrong timestamp in a health record is worse
  * than an obvious blank.
  */
-export function parseStartOffset(text: string): number | null {
+export function parseStartOffset(text: string, now: number = Date.now()): number | null {
   const t = text.toLowerCase();
   if (/\bjust started\b|\bjust now\b|\bright now\b|^\s*now\b/.test(t)) return 0;
   if (/\bhalf an hour\b|\bhalf hour\b/.test(t)) return 30;
@@ -273,7 +284,7 @@ export function parseStartOffset(text: string): number | null {
   // "About noon" is a clock time that contains no number, so nothing else here
   // catches it. Yesterday's if the hour hasn't come round yet today.
   const named = /\bnoon\b|\bmidday\b/.test(t) ? 12 : /\bmidnight\b/.test(t) ? 0 : null;
-  if (named !== null) return minutesSince(named, 0, daysBack);
+  if (named !== null) return minutesSince(named, 0, daysBack, now);
 
   const hours = t.match(new RegExp(`\\b(${COUNT_WORDS})\\s+(?:and a half\\s+)?(?:hour|hr)`, 'i'));
   if (hours) {
@@ -307,7 +318,7 @@ export function parseStartOffset(text: string): number | null {
     }
     // minutesSince rolls a time that hasn't come round yet back a day of its
     // own accord — you can't have started a migraine later today.
-    return minutesSince(hour, minute, daysBack);
+    return minutesSince(hour, minute, daysBack, now);
   }
 
   // A spoken clock time — "last night around nine", "this morning at seven".
@@ -322,19 +333,28 @@ export function parseStartOffset(text: string): number | null {
     if (hour === undefined || hour > 23) return null;
     if (pm && hour < 12) hour += 12;
     if (am && hour === 12) hour = 0;
-    return minutesSince(hour, 0, daysBack);
+    return minutesSince(hour, 0, daysBack, now);
   }
   return null;
 }
 
-/** Minutes since the most recent occurrence of a clock time, today or yesterday. */
-function minutesSince(hour: number, minute: number, daysBack = 0): number {
-  const now = new Date();
-  const at = new Date(now);
+/**
+ * Minutes since the most recent occurrence of a clock time, today or yesterday.
+ *
+ * **Not rounded, and measured from the caller's `now`.** It used to round to
+ * whole minutes against its own clock read, and the review screen then worked
+ * the clock time back out of "minutes ago" a moment later: "6:45" said at
+ * 21:46:40 is 181.7 minutes, rounded to 182, which is 18:44:40 — shown as
+ * 18:44. About half of all spoken clock times came back a minute early
+ * (2026-11-29). An exact figure against one shared `now` lands back on the
+ * minute that was said.
+ */
+function minutesSince(hour: number, minute: number, daysBack = 0, nowMs: number = Date.now()): number {
+  const at = new Date(nowMs);
   at.setHours(hour, minute, 0, 0);
   if (daysBack) at.setDate(at.getDate() - daysBack);
-  if (at.getTime() > now.getTime()) at.setDate(at.getDate() - 1);
-  return Math.round((now.getTime() - at.getTime()) / 60_000);
+  if (at.getTime() > nowMs) at.setDate(at.getDate() - 1);
+  return (nowMs - at.getTime()) / 60_000;
 }
 
 // "I woke up with it" answers *when* it started without giving a time, and the
@@ -345,6 +365,8 @@ interface AreaResult {
   areas: Record<string, number>;
   /** Per area: was its severity actually said, or is it the default? */
   heard: Record<string, boolean>;
+  /** Per area: was its side said, or did a side-less mention select both? */
+  sideHeard: Record<string, boolean>;
 }
 
 /**
@@ -362,6 +384,7 @@ function extractAreas(text: string, painAreas: string[], fallback: number | null
   const lower = text.toLowerCase();
   const areas: Record<string, number> = {};
   const heard: Record<string, boolean> = {};
+  const sideHeard: Record<string, boolean> = {};
 
   // Every *occurrence* of every area term, in spoken order. Not just the first:
   // "left eye nine right eye seven" mentions the eye twice with different
@@ -556,9 +579,12 @@ function extractAreas(text: string, painAreas: string[], fallback: number | null
   mentions.forEach((mention, i) => {
     const own = ownSeverities[i] ?? (anyStatedPerArea ? null : fallback);
 
-    const names = SIDELESS_AREAS.includes(mention.term)
-      ? [mention.term]
-      : sidesFor(i).map((s) => `${mention.term} ${s}`);
+    const sideless = SIDELESS_AREAS.includes(mention.term);
+    const sides = sideless ? [] : sidesFor(i);
+    const names = sideless ? [mention.term] : sides.map((s) => `${mention.term} ${s}`);
+    // "Left and right temple" said both; only a mention with no side word
+    // at all is a guess.
+    const sideSaid = sideless || (claimed.get(i)?.size ?? 0) > 0;
 
     for (const name of names.filter((n) => painAreas.includes(n))) {
       // An earlier mention wins, unless it had no severity and this one does —
@@ -566,10 +592,12 @@ function extractAreas(text: string, painAreas: string[], fallback: number | null
       if (name in areas && (heard[name] || own === null)) continue;
       areas[name] = own ?? DEFAULT_SEVERITY;
       heard[name] = own !== null;
+      // Once any mention gave this zone its side, it was said.
+      sideHeard[name] = sideHeard[name] || sideSaid;
     }
   });
 
-  return { areas, heard };
+  return { areas, heard, sideHeard };
 }
 
 function extractFromList(text: string, options: string[]): string[] {
@@ -625,8 +653,9 @@ export interface VoiceDose {
    * When it was taken, from the words following it — "…two tablets of Treo
    * last night around six". Null when no time was said, in which case it
    * belongs to the reading being created rather than to one of its own.
+   * ISO, for the same reason as `VoiceDraft.startAt`.
    */
-  minutesAgo: number | null;
+  at: string | null;
 }
 
 const MED_FORMS = 'tablets?|pills?|capsules?|sachets?|puffs?|sprays?|drops?|shots?|injections?|doses?';
@@ -714,39 +743,68 @@ function doseName(raw: string | undefined): string {
  * the next dose, so times can't bleed across.
  */
 /**
- * A bare hour — "and then a tablet of Sumatriptan at six" — is ambiguous on its
- * own, which is why the *start* time refuses to guess at one. A dose isn't
- * ambiguous in the same way: it has to have been taken after the attack began
- * and before now, and that usually leaves exactly one candidate. Six o'clock,
- * for an attack that started at noon, can only be the evening.
+ * A dose's time, read from the words after it, with the attack's start used
+ * to settle which half of the day a clock time meant.
  *
- * Where it doesn't leave exactly one, this returns null and the dose keeps
- * "no time given" rather than picking a side.
+ * **A bare hour** — "and then a tablet of Sumatriptan at six" — is ambiguous
+ * on its own, which is why the *start* time refuses to guess at one. A dose
+ * isn't ambiguous in the same way: it has to have been taken after the attack
+ * began and before now, and that usually leaves exactly one candidate. Six
+ * o'clock, for an attack that started at noon, can only be the evening. Where
+ * it doesn't leave exactly one, the dose keeps "no time given".
+ *
+ * **A clock time with minutes and no part of day** — "at 9:20" — has always
+ * resolved to the most recent 9:20, and still does, *unless that falls before
+ * the attack started*. Then it takes the most recent one after the start.
+ * "One tablet of sumatriptan at 9:20", for an attack that started at 18:45 and
+ * said at 21:46, came back as 9:20 that morning — nine hours before the attack
+ * began (2026-11-29) — and the review screen showed it as such.
+ *
+ * An explicit am/pm or part of day ("this morning at 9:20") is the user's own
+ * answer and goes through `parseStartOffset` untouched.
  */
-function resolveBareHour(text: string, startMinutesAgo: number | null): number | null {
-  const m = text.match(new RegExp(`\\b(?:at|around|about)\\s+(\\d{1,2}|${Object.keys(CLOCK_WORDS).join('|')})\\b`, 'i'));
-  if (!m) return null;
-  const parsed = parseInt(m[1], 10);
-  const hour = Number.isNaN(parsed) ? CLOCK_WORDS[m[1].toLowerCase()] : parsed;
-  if (hour === undefined || hour > 23) return null;
+function doseMinutesAgo(text: string, startMinutesAgo: number | null, now: number): number | null {
+  const spoken = parseStartOffset(text, now);
+  const dayPart = /\b(a\.?m\.?|p\.?m\.?|morning|evening|tonight|afternoon|night|yesterday|noon|midday|midnight)\b/i.test(text)
+    || /\d\s*(?:a\.?m|p\.?m)\b/i.test(text);
+  const clock = text.match(new RegExp(
+    `(?:\\b(?:at|around|about)\\s+)?\\b(\\d{1,2})[:.](\\d{2})\\b|\\b(?:at|around|about)\\s+(\\d{1,2}|${Object.keys(CLOCK_WORDS).join('|')})\\b`,
+    'i',
+  ));
+  if (dayPart || !clock) return spoken;
+  // Without minutes, anything `parseStartOffset` understood wins, as it always
+  // has: "about two hours ago" is relative, not two o'clock.
+  if (!clock[1] && spoken !== null) return spoken;
 
-  const now = Date.now();
+  const minute = clock[2] ? parseInt(clock[2], 10) : 0;
+  const rawHour = clock[1] ?? clock[3];
+  const parsed = parseInt(rawHour, 10);
+  const hour = Number.isNaN(parsed) ? CLOCK_WORDS[rawHour.toLowerCase()] : parsed;
+  if (hour === undefined || hour > 23 || minute > 59) return spoken;
+
   const startMs = startMinutesAgo === null ? null : now - startMinutesAgo * 60_000;
   const candidates = new Set<number>();
   for (const h of new Set([hour % 12, (hour % 12) + 12, hour])) {
     for (const daysBack of [0, 1]) {
-      const at = new Date();
-      at.setHours(h, 0, 0, 0);
+      const at = new Date(now);
+      at.setHours(h, minute, 0, 0);
       at.setDate(at.getDate() - daysBack);
       const t = at.getTime();
       if (t <= now && (startMs === null || t >= startMs)) candidates.add(t);
     }
   }
+
+  if (clock[1]) {
+    // Minutes said: the most recent occurrence after the start, else what it
+    // has always been (the most recent one, clamped to the start on save).
+    if (candidates.size === 0 || startMs === null) return spoken;
+    return (now - Math.max(...candidates)) / 60_000;
+  }
   if (candidates.size !== 1) return null;
-  return Math.round((now - [...candidates][0]) / 60_000);
+  return (now - [...candidates][0]) / 60_000;
 }
 
-function extractDoses(text: string, startMinutesAgo: number | null = null): VoiceDose[] {
+function extractDoses(text: string, startMinutesAgo: number | null = null, now: number = Date.now()): VoiceDose[] {
   const matches = [...text.matchAll(DOSE_PATTERN)];
   return matches.map((m, i) => {
     const name = doseName(m[3]);
@@ -771,7 +829,10 @@ function extractDoses(text: string, startMinutesAgo: number | null = null): Voic
       name,
       amount: Number.isFinite(amount) && amount > 0 ? amount : 1,
       dose: `${quantity} ${m[2].toLowerCase()}`,
-      minutesAgo: parseStartOffset(window) ?? resolveBareHour(window, startMinutesAgo),
+      at: (() => {
+        const mins = doseMinutesAgo(window, startMinutesAgo, now);
+        return mins === null ? null : new Date(now - mins * 60_000).toISOString();
+      })(),
     };
   });
 }
@@ -880,7 +941,7 @@ export function parseVoiceEntry(rawText: string, opts: VoiceParseOptions, starte
   // Areas are read from a copy with the matched reliefs blanked out — see
   // `maskPhrases`. The sentence-wide severity still comes from the whole text:
   // masking is about *where* a body part was named, not about the numbers.
-  const { areas, heard } = extractAreas(
+  const { areas, heard, sideHeard } = extractAreas(
     maskPhrases(text, reliefs), opts.painAreas, extractSeverity(text),
   );
   const triggers = extractFromList(text, opts.triggers);
@@ -888,11 +949,14 @@ export function parseVoiceEntry(rawText: string, opts: VoiceParseOptions, starte
   // Parsed before the doses, which use it to disambiguate a bare hour: a dose
   // must fall between the attack starting and now.
   const started = startedText.trim();
-  const startMinutesAgo = started ? parseStartOffset(started) : null;
+  // One clock read for every time in the draft, so the start and each dose are
+  // measured from the same moment and convert back to the minute that was said.
+  const now = Date.now();
+  const startMinutesAgo = started ? parseStartOffset(started, now) : null;
 
   // Correct each dose's name the same way the single medication is corrected,
   // so a second "trail" becomes Treo too.
-  const doses: VoiceDose[] = extractDoses(text, startMinutesAgo).map((d) => {
+  const doses: VoiceDose[] = extractDoses(text, startMinutesAgo, now).map((d) => {
     const corrected = correctAgainstHistory(d.name, opts.recentMeds);
     return corrected ? { ...d, name: corrected.name } : d;
   });
@@ -925,7 +989,8 @@ export function parseVoiceEntry(rawText: string, opts: VoiceParseOptions, starte
     // The start answer joins the note too, so nothing said is lost even when
     // the time itself wasn't understood.
     note: [text, started].filter(Boolean).join(' · '),
-    matched, severityHeard, severityHeardFor: heard,
-    startMinutesAgo, wokeWithMigraine, startedText: started,
+    matched, severityHeard, severityHeardFor: heard, sideHeardFor: sideHeard,
+    startAt: startMinutesAgo === null ? null : new Date(now - startMinutesAgo * 60_000).toISOString(),
+    wokeWithMigraine, startedText: started,
   };
 }

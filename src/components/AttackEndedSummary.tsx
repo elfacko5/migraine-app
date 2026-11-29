@@ -4,18 +4,9 @@ import { attackDoseOutcomes, hasKnownDuration } from '../utils/stats';
 import { END_IMPACT_LABELS } from '../utils/impact';
 import { SummaryFooter, SummaryList } from './AttackSummaryParts';
 import { useHeadingFocus } from '../hooks/useHeadingFocus';
-import { beforeText, capitalise, marksOf, outcomeText, worstText, type SummaryRow } from '../utils/attackSummary';
+import { beforeText, capitalise, dayTime as startedAt, marksOf, outcomeText, worstText, type SummaryRow } from '../utils/attackSummary';
 
-const DAY_MS = 24 * 60 * 60 * 1000;
 const sameDay = (a: Date, b: Date) => a.toDateString() === b.toDateString();
-
-/** "today 20:25" / "yesterday 20:25" / "Mon 23 Nov, 20:25". */
-function startedAt(iso: string, now: Date): string {
-  const d = new Date(iso);
-  if (sameDay(d, now)) return `today ${formatTime(iso)}`;
-  if (sameDay(d, new Date(now.getTime() - DAY_MS))) return `yesterday ${formatTime(iso)}`;
-  return formatDatetime(iso);
-}
 
 /**
  * The closing screen of "End attack": `End24SummaryDark` in

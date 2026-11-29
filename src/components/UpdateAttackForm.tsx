@@ -13,7 +13,9 @@ import { DateTimeField, type DateTimeFieldHandle } from './DateTimeField';
 import { MoreQuestionsStep, OFFER_TITLE, OFFER_SUBHEAD, OFFER_MORE_LABEL, OFFER_SAVE_LABEL } from './MoreQuestions';
 import { EXTRA_TITLES, type ExtraStep } from './moreQuestionsSteps';
 import { DiscardDraftDialog } from './DiscardDraftDialog';
-import { lastReading } from '../utils/readings';
+import type { VoiceDraft } from '../utils/voiceParse';
+import { voiceMeds } from '../utils/voiceDraftEntry';
+import { areasAsOf, lastReading } from '../utils/readings';
 import { editWindows } from '../utils/editWindow';
 
 interface Props {
@@ -29,6 +31,8 @@ interface Props {
   /** `painQuality`: the attack's whole "Felt like" answer, only when it
    *  changed here — `undefined` leaves the stored one alone. */
   onSave: (snapshot: Omit<Snapshot, 'source'>, extraSnapshots: Array<Omit<Snapshot, 'source'>>, painQuality?: string[]) => void;
+  /** "Make changes" on the voice review: start from what Siri heard. */
+  voiceDraft?: VoiceDraft | null;
 }
 
 interface FormState {
@@ -60,39 +64,6 @@ function lastKnownAreas(snapshots: Snapshot[]): Record<string, number> {
   return result;
 }
 
-/** The areas actually on record at `ms` — whichever existing scored
- *  snapshot is the nearest one at or before it, taken whole — read from the
- *  attack's *existing* history only, never from this update's own new "how
- *  bad now" reading, which didn't exist yet at any time before it's saved.
- *  A new dose entry backdated earlier than the attack's latest existing
- *  reading (e.g. "When it started") must be given the state that was really
- *  true back then, not today's current severities.
- *
- *  Deliberately *not* `lastKnownAreas`'s per-area lookback here: that would
- *  reconstruct this dose's "before" state as of `ms` by walking each area
- *  back to wherever it was last mentioned, which can resurrect an area that
- *  had already been dropped (stopped being re-rated) by the time of `ms` —
- *  the same ambiguity A2 leaves open ("how areas not re-rated are
- *  recorded"). Taking one snapshot's areas wholesale can itself be a one-area
- *  follow-up reading; that's an accepted, pre-existing shape already
- *  possible from Past/Live's own follow-up events, not a new one.
- *
- *  **Does skip a reading with no areas at all**, unlike the one-area case
- *  above — that isn't a smaller version of a real reading, it's not a
- *  severity reading at all (EndAttackForm's own closing "what was it like"
- *  snapshot). Backdating a new dose to land just after one — reachable once
- *  Edit pushes an attack's end past its own closing reading — would
- *  otherwise hand that dose an empty "before" state that becomes a
- *  permanent, unrewritable part of its record. */
-function areasAsOf(snapshots: Snapshot[], ms: number): Record<string, number> {
-  let result: Record<string, number> = {};
-  for (const s of snapshots) {
-    if (new Date(s.time).getTime() > ms) break;
-    if (Object.keys(s.areas).length > 0) result = s.areas;
-  }
-  return result;
-}
-
 function blank(defaultTime: string, painQuality: string[] = []): FormState {
   return { timeMode: 'now', time: defaultTime, areas: {}, meds: [], symptoms: [], reliefs: [], painQuality };
 }
@@ -106,9 +77,8 @@ function sameSet(a: string[], b: string[]): boolean {
  * since, then an offer of a few more questions (`MoreQuestions.tsx`), matching `docs/redesign-v4/screens/25-update/`, except that
  * the update time is its own first step (2026-11-27, Sunny's call — A2 kept
  * the step; it no longer shares a screen with the head diagram).
- * Replaces `QuickUpdateForm`'s **manual-entry** case only — a voice draft
- * still opens `QuickUpdateForm`, same reasoning `LiveAttackForm`/
- * `PastAttackForm` give for their own voice carve-out.
+ * A voice draft lands on `VoiceReview` first; its "Make changes" opens this
+ * flow prefilled (`voiceDraft`, 2026-11-29).
  *
  * **Step 2 ("Did it help?") shows no stored verdict** — `docs/redesign-v4-diff.md`
  * A1 rejected that option. What it shows is `doseOutcomeWord`, computed from
@@ -123,7 +93,7 @@ function sameSet(a: string[], b: string[]): boolean {
  * v4 Update board has none, and a no-change reading stays reachable from the
  * reminder's own quick reply (`notification_no_change`).
  */
-export function UpdateAttackForm({ attack, symptoms, reliefs, recentMeds, medications = [], attacks = [], onAddSymptom, onAddRelief, onClose, onSave }: Props) {
+export function UpdateAttackForm({ attack, symptoms, reliefs, recentMeds, medications = [], attacks = [], onAddSymptom, onAddRelief, onClose, onSave, voiceDraft = null }: Props) {
   // Not simply the last snapshot: one that only says what the attack was like
   // is stamped at the end, and would force every new update onto it.
   const prev = lastReading(attack);
@@ -153,7 +123,15 @@ export function UpdateAttackForm({ attack, symptoms, reliefs, recentMeds, medica
   const [form, setForm] = useState<FormState>(() => {
     const opened = new Date().toISOString();
     const initialTime = opened < minTime ? minTime : opened > maxTime ? maxTime : opened;
-    return blank(isoToLocalInput(initialTime), seedQuality);
+    const base = blank(isoToLocalInput(initialTime), seedQuality);
+    if (!voiceDraft) return base;
+    return {
+      ...base,
+      areas: voiceDraft.areas,
+      meds: voiceMeds(voiceDraft, recentMeds, 'now'),
+      symptoms: voiceDraft.symptoms,
+      reliefs: voiceDraft.reliefs,
+    };
   });
   const [helpAnswers, setHelpAnswers] = useState<Record<string, number>>({});
   const [discardOpen, setDiscardOpen] = useState(false);
@@ -295,7 +273,7 @@ export function UpdateAttackForm({ attack, symptoms, reliefs, recentMeds, medica
         symptoms: form.symptoms,
         reliefs: form.reliefs,
         medication: openingMedication,
-        note: null,
+        note: voiceDraft?.note || null,
       },
       extraSnapshots,
       !feltLikeOpen || sameSet(form.painQuality, seedQuality) ? undefined : form.painQuality,

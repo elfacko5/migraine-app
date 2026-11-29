@@ -14,6 +14,7 @@ import { useScrolledFromTop } from './hooks/useScrolledFromTop';
 import { triggerFrequency, symptomFrequency, reliefFrequency, sortByFrequency } from './utils/stats';
 import { isRetired } from './utils/retired';
 import { parseVoiceEntry, type VoiceDraft } from './utils/voiceParse';
+import { voiceLogEntry, voiceUpdateEntry } from './utils/voiceDraftEntry';
 import { onNotificationAction, cancelNotification, firstDelay, nextDelay, reminderAt } from './utils/notifications';
 import { awaitPendingVoiceEntry } from './utils/pendingVoice';
 import { consumePendingActions } from './utils/pendingActions';
@@ -35,10 +36,9 @@ const TAB_TITLES: Record<Tab, string> = {
   stats: 'Insights',
   profile: 'Settings',
 };
-import { LogForm } from './components/LogForm';
+import { VoiceReview } from './components/VoiceReview';
 import { LiveAttackForm } from './components/LiveAttackForm';
 import { PastAttackForm } from './components/PastAttackForm';
-import { QuickUpdateForm } from './components/QuickUpdateForm';
 import { UpdateAttackForm } from './components/UpdateAttackForm';
 import { OngoingAttackBanner } from './components/OngoingAttackBanner';
 import { AttackFreeCard } from './components/AttackFreeCard';
@@ -148,11 +148,13 @@ export default function App() {
   // the Shortcut deep link (see the voice effect below) — and cleared whenever
   // that sheet closes so a stray prefill never leaks into a later manual open.
   const [voiceDraft, setVoiceDraft] = useState<VoiceDraft | null>(null);
+  // "Make changes" on the voice review: the draft opens in the v4 flow.
+  const [voiceEditing, setVoiceEditing] = useState(false);
 
   const auth = useAuth();
   const userId = auth.user?.id ?? null;
   const {
-    attacks, ongoingAttack, startAttack, addSnapshot, addSnapshots, endAttack, updateAttackDetails, addLaterDetails, deleteAttack,
+    attacks, ongoingAttack, startAttack, addSnapshots, endAttack, updateAttackDetails, addLaterDetails, deleteAttack,
     syncStatus: attacksSyncStatus, lastSyncedAt: attacksLastSyncedAt,
   } = useAttacks(userId);
   const {
@@ -326,8 +328,9 @@ export default function App() {
   //   app at `?voice=<transcript>`.
   //
   // Either way the transcript is parsed into a draft and the matching sheet
-  // opens prefilled — LogForm for a new attack, QuickUpdateForm if one is
-  // already ongoing, the same routing the FAB uses. Nothing auto-saves.
+  // opens on its review screen (`VoiceReview`) — the log sheet for a new
+  // attack, the update sheet if one is already ongoing, the same routing the
+  // FAB uses. Nothing auto-saves.
   //
   // The ref guard (rather than relying on the URL param being stripped) keeps
   // this to one fire per delivery even if the dependencies below change first.
@@ -350,8 +353,9 @@ export default function App() {
       triggers: sortedTriggers,
       recentMeds,
     }, startedText));
+    setVoiceEditing(false);
     if (ongoingAttack) setUpdateAttackId(ongoingAttack.id);
-    else setLogSheetOpen(true);
+    else { setLogPast(false); setLogSheetOpen(true); }
   }, [ongoingAttack, recentMeds, sortedTriggers, sortedSymptoms, sortedReliefs]);
 
   useEffect(() => {
@@ -490,13 +494,26 @@ export default function App() {
     setLogSheetOpen(false);
     setLogPast(false);
     setVoiceDraft(null);
+    setVoiceEditing(false);
     voiceHandledRef.current = false;
   }
 
   function closeUpdateSheet() {
     setUpdateAttackId(null);
     setVoiceDraft(null);
+    setVoiceEditing(false);
     voiceHandledRef.current = false;
+  }
+
+  // The voice review's own Save — the same entry "Make changes" then Save
+  // would make (`utils/voiceDraftEntry.ts`).
+  function saveVoiceLog(draft: VoiceDraft) {
+    const { snapshot, doseReadings } = voiceLogEntry(draft, recentMeds, Date.now());
+    void handleLogSave(snapshot, draft.triggers, defaultNotifConfig, null, draft.wokeWithMigraine, doseReadings);
+  }
+  function saveVoiceUpdate(draft: VoiceDraft, attack: Attack) {
+    const { snapshot, extra } = voiceUpdateEntry(draft, attack, recentMeds, Date.now());
+    handleUpdateFlowSave(snapshot, extra);
   }
 
   // Saves and returns the stored attack without closing the sheet —
@@ -560,14 +577,6 @@ export default function App() {
   async function handleLogSave(...args: Parameters<typeof saveLog>) {
     await saveLog(...args);
     closeLogSheet();
-  }
-
-  function handleUpdateSave(snapshot: Omit<Snapshot, 'source'>, source: Snapshot['source'] = 'manual') {
-    if (updateAttackId !== null) {
-      const updated = addSnapshot(updateAttackId, stampSnapshot(snapshot, medications), source);
-      announceSaved(source === 'notification_no_change' ? 'Saved as no change' : 'Update saved', updated, updated ? nextDelay(updated) : 0);
-    }
-    closeUpdateSheet();
   }
 
   // UpdateAttackForm's own save — a primary reading plus any new doses and
@@ -882,11 +891,8 @@ export default function App() {
             ]}
       />
 
-      {/* Log attack sheet. The v4 LiveAttackForm/PastAttackForm replace
-          LogForm for manual entry — voice drafts (live or past) still open
-          LogForm, which keeps the step-0 voice review screen and the
-          symptoms/reliefs/triggers steps a dictated log still needs. See
-          LiveAttackForm's own doc comment. */}
+      {/* Log attack sheet. A voice draft opens on its review screen
+          (`VoiceReview`); "Make changes" opens LiveAttackForm prefilled. */}
       <Sheet
         open={logSheetOpen}
         onClose={closeLogSheet}
@@ -894,22 +900,13 @@ export default function App() {
         flush
         bareHeader
       >
-        {voiceDraft ? (
-          <LogForm
-            past={logPast}
-            triggers={sortedTriggers}
-            symptoms={sortedSymptoms}
-            reliefs={sortedReliefs}
-            defaultNotifConfig={defaultNotifConfig}
-            recentMeds={recentMeds}
-            medications={medications}
-            attacks={attacks}
-            onAddTrigger={addTrigger}
-            onAddSymptom={addSymptom}
-            onAddRelief={addRelief}
+        {voiceDraft && !voiceEditing ? (
+          <VoiceReview
+            draft={voiceDraft}
+            forUpdate={false}
             onClose={closeLogSheet}
-            onSave={handleLogSave}
-            voiceDraft={voiceDraft}
+            onSave={() => saveVoiceLog(voiceDraft)}
+            onMakeChanges={() => setVoiceEditing(true)}
           />
         ) : logPast ? (
           <PastAttackForm
@@ -940,30 +937,23 @@ export default function App() {
             onAddRelief={addRelief}
             onClose={closeLogSheet}
             onSave={handleLogSave}
+            voiceDraft={voiceDraft}
           />
         )}
       </Sheet>
 
-      {/* Quick update sheet — targets the ongoing attack (FAB/banner) or any
-          past attack (its own detail sheet's "Add update"). The v4
-          UpdateAttackForm replaces QuickUpdateForm for manual entry only — a
-          voice draft still opens QuickUpdateForm, same carve-out as the log
-          sheet above. */}
+      {/* Update sheet — targets the ongoing attack (FAB/banner) or any past
+          attack (its own detail sheet's "Add update"). A voice draft opens on
+          its review screen first, same as the log sheet above. */}
       {updateAttack && (
         <Sheet open={!!updateAttackId} onClose={closeUpdateSheet} title="Add update" flush bareHeader>
-          {voiceDraft ? (
-            <QuickUpdateForm
-              attack={updateAttack}
-              symptoms={sortedSymptoms}
-              reliefs={sortedReliefs}
-              recentMeds={recentMeds}
-              medications={medications}
-              attacks={attacks}
-              onAddSymptom={addSymptom}
-              onAddRelief={addRelief}
-              onSave={handleUpdateSave}
+          {voiceDraft && !voiceEditing ? (
+            <VoiceReview
+              draft={voiceDraft}
+              forUpdate
               onClose={closeUpdateSheet}
-              voiceDraft={voiceDraft}
+              onSave={() => saveVoiceUpdate(voiceDraft, updateAttack)}
+              onMakeChanges={() => setVoiceEditing(true)}
             />
           ) : (
             <UpdateAttackForm
@@ -977,6 +967,7 @@ export default function App() {
               onAddRelief={addRelief}
               onSave={handleUpdateFlowSave}
               onClose={closeUpdateSheet}
+              voiceDraft={voiceDraft}
             />
           )}
         </Sheet>

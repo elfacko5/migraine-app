@@ -89,7 +89,7 @@ Structures take a role from `@theme` in `src/index.css`, **never a raw step**.
 | **`.btn-inline`** | Inline action (52px) | `btn-primary btn-inline` |
 | **`.btn-cta`** | Pinned footer of a logging wizard (56px, 14px radius, 17px) | `btn-primary btn-cta flex-1` |
 
-`.btn-cta` is only for the six logging wizards' own pinned footer (LogForm, QuickUpdateForm, LiveAttackForm, PastAttackForm, UpdateAttackForm, EndAttackForm) — both buttons of a step-navigation footer take it, never just the primary. Every other footer (Sheet, ProfileSubPage, ConfirmDialog, the Default role above) stays as it was.
+`.btn-cta` is only for the logging wizards' own pinned footer (LiveAttackForm, PastAttackForm, UpdateAttackForm, EndAttackForm) and the summary screens' stacked footer (`SummaryFooter`: PastAttackSaved, AttackEndedSummary, VoiceReview) — both buttons of a step-navigation footer take it, never just the primary. Every other footer (Sheet, ProfileSubPage, ConfirmDialog, the Default role above) stays as it was.
 
 - **Outline on pressable controls:** `--color-border-control` (3:1). Hairlines between readable content: `--color-bg-border`.
 - **Disabled `btn-primary`/`btn-secondary`:** automatic muted `bg-raised` treatment with dimmed label (a `color-mix`). Never `disabled:opacity-40`.
@@ -195,7 +195,9 @@ Two backends chosen at runtime: native (`@capacitor/local-notifications`) and we
 
 ## Voice logging
 
-Two entry points (Siri App Intent + Shortcut deep link), both landing in `App.tsx` → `LogForm` or `QuickUpdateForm`. Nothing auto-submits.
+Two entry points (Siri App Intent + Shortcut deep link), both landing in `App.tsx` → `VoiceReview` (log sheet for a new attack, update sheet if one is ongoing). Nothing auto-submits.
+
+**Review screen** (`VoiceReview`, v4, 2026-11-29): the `SummaryList` card plus one amber `StatusNotice` naming every guess (side not heard, pain number not heard, start not placed). Save disabled while any pain number is a guess. **Make changes** opens `LiveAttackForm`/`UpdateAttackForm` prefilled (`voiceDraft` prop). Save and the prefill share `utils/voiceDraftEntry.ts`. Draft times are ISO (`startAt`, dose `at`), never minutes-ago — rounding showed spoken times a minute early.
 
 **Handoff:** Intent writes `CapacitorStorage.pendingVoiceEntry` to UserDefaults; `consumePendingVoiceEntry()` reads it. Key duplicated in Swift and TS. Web layer **waits** (`awaitPendingVoiceEntry`) rather than reading once. Three answers handed as JSON, stay separate — `started` parsed only by `parseStartOffset`.
 
@@ -207,6 +209,7 @@ Two entry points (Siri App Intent + Shortcut deep link), both landing in `App.ts
 - Severity per area. `DEFAULT_SEVERITY` (5) tracked by `severityHeard`/`severityHeardFor`. Review screen must use `severityHeardFor`.
 - Side-less mention selects both sides. "Nearest" biased forward.
 - Start times checked after relative phrases. Bare hour refused. Every dose is its own reading. Meds match `recentMeds` first.
+- A dose's "9:20" with no part of day takes the most recent one **after the start**. Side-less area still selects both sides; `sideHeardFor` lets the review say so.
 
 ## Home-screen widget (WidgetKit)
 
@@ -359,27 +362,9 @@ Drill-down (enter from right, filled-circle back and bin buttons). Rebuilt 2026-
 - Focused zone outline: `sevStroke(severity)`, never accent.
 - Front/Back labels via `SideLabel` (equal-width grid cell).
 
-## Log-attack flow (`LogForm.tsx`)
-
-5 steps: **When → Pain areas → Medication → Anything else (symptoms + reliefs) → Triggers**. `Sheet flush bareHeader`. Pain areas required. "Finish now" from step 1 (disabled until area selected).
-
-- Voice draft opens step 0 (review screen). Finish-now disabled when severity was invented.
-- Dose-time card: Just now / 30m ago / 1h ago / When it started / Pick a time. Dose outside [start, end-or-now] not offered. Non-start dose creates its own reading.
-- Past attacks get "about 2 hours after?" question (optional severity at dose + 2h).
-- "Woke up with it" is a flag, not a start time. Review shows "Woke up with it" with note.
-
-## Quick-update flow (`QuickUpdateForm.tsx`)
-
-4 steps: **Update time → Pain areas → Medication → Anything else**. Opens straight to wizard. Fields start blank (not pre-filled from previous snapshot). Update time defaults to sheet-open moment.
-
-- Blank form → confirm dialog → saves previous severities as `notification_no_change` (not an empty reading).
-- Pain areas required. No triggers (attack-level metadata only).
-- For past attacks too (backfilling). `addSnapshot` skips reminder scheduling when attack has `end`.
-
 ## Shared components
 
 - **`ChipSelector`**: pill toggles with "Add custom…". States from `chipStyles.ts`.
-- **`MedicationInput`**: chip row first (from `recentMeds`), free-text behind ghost button. Quantity quick-pick outside collapsible. Radio groups with `RadioDot`. Dose-time card in new-attack wizard only.
 - **`DateTimeField`**: two fields (time + combined date-time). Native `UIDatePicker` plugin on iOS (`LiddDatePickerPlugin`). Time bounds day-scoped. Auto-open opens time half.
 - **`NotificationSettings`**: real toggle switch (`role="switch"`). `BellIcon`, not emoji.
 - **`SnapshotRow`**: card on continuous rail. Timestamp knocks gap in line (bg matches parent surface). Pain areas first, sections named and separated by hairlines. `no_change` renders as "No change" (severities carried forward but not repeated; symptoms/reliefs not carried forward).

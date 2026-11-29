@@ -111,9 +111,8 @@ function peakArea(areas: Record<string, number>): string | null {
  * "Add a past attack" (v4 redesign) — 6 steps (When → Where → Medication →
  * What it was like → What you tried → The two days before), from
  * `docs/redesign-v4/screens/21-past-attack/` with its last two steps split
- * into three (2026-11-27). Replaces `LogForm`'s
- * `past={true}` case for **manual** entry — a voice draft still opens
- * `LogForm`, same reasoning as `LiveAttackForm`.
+ * into three (2026-11-27). Replaced `LogForm`'s `past={true}` case. Voice
+ * logs are always live, so a voice draft never opens this flow.
  *
  * Deliberately asks nothing about impact (how much the attack stopped the
  * user) — `docs/redesign-v4-diff.md` A5 holds the line on `impact.ts`'s own

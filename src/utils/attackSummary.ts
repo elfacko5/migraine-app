@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type { Attack, Medication } from '../types';
 import { NOTHING_UNUSUAL } from '../types';
 import { attackMaxSeverity, doseOutcomeWord, type DoseOutcome } from './stats';
@@ -5,6 +6,7 @@ import { attackSide, SIDE_LABELS } from './laterality';
 import { unitsLabel } from './medGuardrails';
 import { resolveDose } from './medResolve';
 import { isRetired } from './retired';
+import { formatDatetime, formatTime } from './format';
 
 // The readings the two flow-closing summaries share — `PastAttackSaved` and
 // `AttackEndedSummary` (backlog item 18, `docs/decisions.md`). Both read back
@@ -13,7 +15,7 @@ import { isRetired } from './retired';
 // `doseOutcomeWord` from its 2 h reading (A1), and a dose without one says
 // nothing — "no 2 h reading" was noise on both screens (June, 2026-11-25).
 
-export interface SummaryRow { key: string; label: string; value: string; srLabel?: string }
+export interface SummaryRow { key: string; label: string; value: ReactNode; srLabel?: string }
 
 /** "7 · left side", or the bare number when nothing recorded a side. */
 export function worstText(attack: Attack): string {
@@ -53,3 +55,14 @@ export function amountText(o: DoseOutcome, attack: Attack, medications: Medicati
 }
 
 export const capitalise = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+const sameDay = (a: Date, b: Date) => a.toDateString() === b.toDateString();
+
+/** "today 20:25" / "yesterday 20:25" / "Mon 23 Nov, 20:25". */
+export function dayTime(iso: string, now: Date): string {
+  const d = new Date(iso);
+  if (sameDay(d, now)) return `today ${formatTime(iso)}`;
+  if (sameDay(d, new Date(now.getTime() - DAY_MS))) return `yesterday ${formatTime(iso)}`;
+  return formatDatetime(iso);
+}

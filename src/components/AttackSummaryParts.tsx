@@ -35,15 +35,16 @@ export function SummaryList({ rows }: { rows: SummaryRow[] }) {
   );
 }
 
-/** Secondary above primary, both the wizards' CTA size, on the page colour. */
-export function SummaryFooter({ secondary, onSecondary, onDone }: { secondary: string; onSecondary: () => void; onDone: () => void }) {
+/** Secondary above primary, both the wizards' CTA size, on the page colour.
+ *  `doneLabel`/`doneDisabled` are for the voice review, whose primary saves. */
+export function SummaryFooter({ secondary, onSecondary, onDone, doneLabel = 'Done', doneDisabled = false }: { secondary: string; onSecondary: () => void; onDone: () => void; doneLabel?: string; doneDisabled?: boolean }) {
   return (
     <div
       className="mx-auto flex w-full max-w-2xl flex-col gap-2.5 px-gutter pt-3 sm:px-gutter-wide"
       style={{ paddingBottom: 'calc(0.75rem + env(safe-area-inset-bottom))' }}
     >
       <button type="button" onClick={onSecondary} className="btn-secondary btn-cta w-full">{secondary}</button>
-      <button type="button" onClick={onDone} className="btn-primary btn-cta w-full">Done</button>
+      <button type="button" onClick={onDone} disabled={doneDisabled} className="btn-primary btn-cta w-full">{doneLabel}</button>
     </div>
   );
 }

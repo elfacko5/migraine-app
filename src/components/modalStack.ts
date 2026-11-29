@@ -14,7 +14,7 @@ import { useEffect } from 'react';
 //
 // **"Topmost" is the open overlay latest in the DOM, not the latest opened.**
 // Overlays are z-50 siblings, so DOM order is paint order: one opened by code
-// (a reminder answer opens QuickUpdate, Siri opens LogForm) while another
+// (a reminder answer opens the update sheet, Siri opens the log sheet) while another
 // drawn above it is open appears *underneath*, and treating it as the top
 // would make the overlay the person can actually see inert, with nothing on
 // screen able to answer. A closed overlay is left to its own React-managed

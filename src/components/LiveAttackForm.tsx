@@ -12,6 +12,8 @@ import { ChipCheck } from './ChipCheck';
 import { DiscardDraftDialog } from './DiscardDraftDialog';
 import { MoreQuestionsStep, OFFER_TITLE, OFFER_SUBHEAD, OFFER_MORE_LABEL, OFFER_SAVE_LABEL } from './MoreQuestions';
 import { EXTRA_TITLES, type ExtraStep } from './moreQuestionsSteps';
+import type { VoiceDraft } from '../utils/voiceParse';
+import { voiceMeds } from '../utils/voiceDraftEntry';
 
 interface Props {
   recentMeds: Array<{ name: string; dose: string }>;
@@ -33,6 +35,9 @@ interface Props {
     endUnknown?: boolean,
     painQuality?: string[],
   ) => void;
+  /** "Make changes" on the voice review: start from what Siri heard. Its
+   *  triggers and transcript have no step here and are saved as heard. */
+  voiceDraft?: VoiceDraft | null;
 }
 
 type StartMode = 'now' | 'min30' | 'hour_ago' | 'hours2' | 'manual';
@@ -68,23 +73,20 @@ const OFFER_STEP = 4;
  * questions — Felt like, symptoms, reliefs (`MoreQuestions.tsx`, 2026-11-27).
  * Triggers stay with the end-of-attack flow.
  *
- * Replaces `LogForm`'s `past={false}` case for **manual** entry only. A
- * voice draft still opens `LogForm` regardless of past/live — that flow's
- * step-0 review screen, and the symptoms/reliefs/triggers it can prefill,
- * have no equivalent here yet, and preserving voice compatibility exactly as
- * it works today matters more than this flow covering that case too. See
- * docs/voice-parsing.md.
+ * A voice draft lands on `VoiceReview` first; its "Make changes" opens this
+ * flow prefilled (`voiceDraft`, 2026-11-29). See docs/voice-parsing.md.
  */
-export function LiveAttackForm({ recentMeds, medications = [], attacks = [], defaultNotifConfig, symptoms: symptomOptions, reliefs: reliefOptions, onAddSymptom, onAddRelief, onClose, onSave }: Props) {
+export function LiveAttackForm({ recentMeds, medications = [], attacks = [], defaultNotifConfig, symptoms: symptomOptions, reliefs: reliefOptions, onAddSymptom, onAddRelief, onClose, onSave, voiceDraft = null }: Props) {
   const [step, setStep] = useState(1);
-  const [startMode, setStartMode] = useState<StartMode>('now');
-  const [startTime, setStartTime] = useState(() => isoToLocalInput());
-  const [wokeWithMigraine, setWokeWithMigraine] = useState(false);
-  const [areas, setAreas] = useState<Record<string, number>>({});
-  const [meds, setMeds] = useState<SelectedMedication[]>([]);
+  // A spoken start is an exact time, so it opens as "Pick a time" at it.
+  const [startMode, setStartMode] = useState<StartMode>(voiceDraft?.startAt ? 'manual' : 'now');
+  const [startTime, setStartTime] = useState(() => isoToLocalInput(voiceDraft?.startAt ?? undefined));
+  const [wokeWithMigraine, setWokeWithMigraine] = useState(voiceDraft?.wokeWithMigraine ?? false);
+  const [areas, setAreas] = useState<Record<string, number>>(voiceDraft?.areas ?? {});
+  const [meds, setMeds] = useState<SelectedMedication[]>(() => (voiceDraft ? voiceMeds(voiceDraft, recentMeds, 'start') : []));
   const [painQuality, setPainQuality] = useState<string[]>([]);
-  const [symptoms, setSymptoms] = useState<string[]>([]);
-  const [reliefs, setReliefs] = useState<string[]>([]);
+  const [symptoms, setSymptoms] = useState<string[]>(voiceDraft?.symptoms ?? []);
+  const [reliefs, setReliefs] = useState<string[]>(voiceDraft?.reliefs ?? []);
   const [discardOpen, setDiscardOpen] = useState(false);
   const [openedAt] = useState(() => Date.now());
   const startInputRef = useRef<DateTimeFieldHandle>(null);
@@ -93,7 +95,14 @@ export function LiveAttackForm({ recentMeds, medications = [], attacks = [], def
   // otherwise start a second attack, and both could reach Supabase.
   const submittedRef = useRef(false);
 
+  // Not on the first render: a voice draft opens on "Pick a time" already,
+  // and popping the picker over what Siri heard would hide it.
+  // Compared with the last mode rather than skipping the first run, which
+  // StrictMode's second effect run would get past.
+  const shownModeRef = useRef(startMode);
   useEffect(() => {
+    if (shownModeRef.current === startMode) return;
+    shownModeRef.current = startMode;
     if (startMode === 'manual') startInputRef.current?.open();
   }, [startMode]);
 
@@ -156,8 +165,8 @@ export function LiveAttackForm({ recentMeds, medications = [], attacks = [], def
     }
 
     onSave(
-      { time: startIso, areas, symptoms, reliefs, medication: openingMedication, note: null },
-      [],
+      { time: startIso, areas, symptoms, reliefs, medication: openingMedication, note: voiceDraft?.note || null },
+      voiceDraft?.triggers ?? [],
       defaultNotifConfig,
       null,
       wokeWithMigraine,
