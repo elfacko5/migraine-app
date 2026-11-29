@@ -1,6 +1,26 @@
 # Today — the design calls
 
-`CLAUDE.md` carries the constraints a change has to respect. This is the reasoning behind them: the 2026-08-14 rebuild, the device pass after it, and the v3 redesign of 2026-10-26 (built from `docs/today-v3-handoff.md`, which holds the full spec and the prototype's measurements).
+The constraints a change has to respect come first. After them is the reasoning: the 2026-08-14 rebuild, the device pass after it, and the v3 redesign of 2026-10-26 (built from `docs/today-v3-handoff.md`, which holds the full spec and the prototype's measurements).
+
+## Rules
+
+*Moved out of `CLAUDE.md` on 2026-11-29. Read these first; the sections after them are the reasoning.*
+
+### Today below the hero
+
+Every block is borderless 20px `TODAY_CARD`, 14px apart, **last 30 days** (never "this month"). Order: week card (2+ attacks in 7d) → 2h check-in → dose card → overuse banners (at 70%) → days and attacks tiles. Attack mode keeps reduced branch + check-in.
+
+Attack-free: `AttackFreeCard` with greeting + headline "X days attack-free" (largest whole unit: days, else hours, else minutes), no detail line. Sunny's call 2026-11-25, knowingly against the earlier §9.2 "reads as a score" ruling — don't revert without asking. `greeting()` reads clock inside util. `useNowTick` for all live durations — never bare `setInterval` (iOS suspends background timers).
+
+### Today hero cards
+
+`HomeCard` — full-bleed hero, drawn artwork (`heroArt.tsx`). Rules:
+
+- Gradients from `bg-bg-base` to `bg-bg-base/0` (never `transparent`). Horizontal stop past image's left edge (40% for 36% image start).
+- Art box 40px + inset below top. Text centred against artwork, `max-w-[64%]`.
+- Ongoing: Add update (`btn-primary btn-compact`) + End attack (`btn-secondary btn-compact`).
+- Attack mode pill top-left z-45, off only (on = the nav strip). Hero not `isolate`.
+- Headline 44px semibold. Ongoing = elapsed time + trajectory + severity text (never colour-coded on illustration).
 
 ## The hero
 

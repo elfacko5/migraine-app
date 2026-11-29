@@ -1,6 +1,25 @@
 # Notifications — the incidents behind the rules
 
-`CLAUDE.md` states the rules. These are the device failures that produced them; each one shipped broken first.
+The rules come first. After them are the device failures that produced them; each one shipped broken first.
+
+## Rules
+
+*Moved out of `CLAUDE.md` on 2026-11-29. Read these first; the sections after them are the reasoning.*
+
+### Notification architecture
+
+Two backends chosen at runtime: native (`@capacitor/local-notifications`) and web (service worker `setTimeout`).
+
+**Key rules:**
+- `onNotificationAction` carries no data — don't route payloads through it.
+- `notifId()` folds `Date.now()` to 32-bit safe range.
+- Register actions before first schedule. `sound` must name a real bundled file (`ios/App/App/reminder.wav` at bundle root) or the reminder is silent.
+- Only "Something changed" sets `foreground: true`.
+- Handler must update `cap_schedule` and write `nextAt` to `cap_extra`.
+- Body text frozen at schedule time — use `formatTime`, never `formatElapsed`.
+- Adaptive: +1h first, +2h subsequent. Dose brings reminder forward to dose + 2h (re-times existing, doesn't add second). 10-min catch-up for late doses within `FOLLOW_UP_MAX_MS`.
+
+**Answering:** All answers queued in Swift (`pendingNotificationActions` in UserDefaults), drained by `consumePendingActions` on mount/foreground. Entry carries tap time (not "now"). Native handler schedules follow-up using `followUpMs` from `extra`. Web queues through same key. `addSnapshots` (plural) for batch drain. Skips ended/deleted attacks.
 
 ## The silent-reminder bug (`sound`)
 

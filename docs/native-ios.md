@@ -1,6 +1,21 @@
 # Native iOS shell (Capacitor)
 
-Extended notes for the Capacitor wrap. Rules are in CLAUDE.md; this file carries the reasoning and history.
+Rules for the Capacitor wrap first, then the reasoning and history.
+
+## Rules
+
+*Moved out of `CLAUDE.md` on 2026-11-29. Read these first; the sections after them are the reasoning.*
+
+### Native iOS shell (Capacitor)
+
+`ios/` is a Xcode project wrapping the Vite build in WKWebView. Key rules:
+
+- The `App` target has a **build-web-assets run-script phase** (always out of date, fails if nvm missing). Pressing Run in Xcode is enough.
+- `appId` in `capacitor.config.ts` must match `PRODUCT_BUNDLE_IDENTIFIER` (`com.sunny.migrainetracker2`).
+- Deployment target 15.0. Free provisioning — builds expire 7 days. First launch needs certificate trust under Settings → General → VPN & Device Management.
+- `pod install` needs `LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8`.
+- Add Swift files via the `xcodeproj` gem, never hand-edit `project.pbxproj`.
+- Simulator trackpad scrolling doesn't work (the document never scrolls); touch drags work fine.
 
 ## Build-web-assets run-script phase
 

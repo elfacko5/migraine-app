@@ -1,6 +1,27 @@
 # Home-screen widget (WidgetKit)
 
-Extended notes for the LiddWidget extension. Rules are in CLAUDE.md; this file carries the reasoning, history, and debugging notes.
+Rules for the LiddWidget extension first, then the reasoning, history, and debugging notes.
+
+## Rules
+
+*Moved out of `CLAUDE.md` on 2026-11-29. Read these first; the sections after them are the reasoning.*
+
+### Home-screen widget (WidgetKit)
+
+`ios/App/LiddWidget/`. Key rules:
+
+- Widget never reads the diary — `widgetSnapshot.ts` builds the payload; extension only draws.
+- Uses `LiddWidgetPlugin` + App Group `group.com.sunny.migrainetracker2` (not `@capacitor/preferences`).
+- Write + `reloadAllTimelines()` in one call.
+- `LiddBridgeViewController` registers plugin with `registerPluginInstance` (not Type). `Main.storyboard` must point to this subclass.
+- `useWidgetSnapshot` watches data, not writers. Publish on `hidden` is load-bearing.
+- `LiddWidgetShared.swift` compiled into both targets (shared contract).
+- Payload v2: `series` array. `LiddWidgetShared.supportedVersion` must match `WIDGET_SNAPSHOT_VERSION`.
+- Lexend as 3 static instances (400/500/600) via fontTools instancer. Registered through `UIAppFonts`.
+- `App.xcscheme` checked in under `xcshareddata/xcschemes`. Run `App` scheme, never `LiddWidget`.
+- No monthly figures on widget (§9.2). Content top-left anchored, mark bottom-right in every state. `prominent` for lone figures only (ongoing never qualifies). Palette mirrored by hand.
+- Timeline entries at wording-change moments. Views must never read the clock — use `entryDate`.
+- "No change" button was built and removed — notification handles this better.
 
 ## Architecture: web → extension
 

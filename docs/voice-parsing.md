@@ -1,6 +1,28 @@
 # Voice parsing — the rules and the transcripts behind them
 
-Every rule below was paid for by a real mis-transcription during device testing on 2026-08-14, not by a hypothetical. `CLAUDE.md` carries the one-line rules; this file keeps the worked example that explains each one, so a rule that looks arbitrary can be checked against the sentence that caused it.
+Every rule below was paid for by a real mis-transcription during device testing on 2026-08-14, not by a hypothetical. The one-line rules come first (with the rest of voice logging); after them is the worked example that explains each one, so a rule that looks arbitrary can be checked against the sentence that caused it.
+
+## Rules
+
+*Moved out of `CLAUDE.md` on 2026-11-29. Read these first; the sections after them are the reasoning.*
+
+### Voice logging
+
+Two entry points (Siri App Intent + Shortcut deep link), both landing in `App.tsx` → `VoiceReview` (log sheet for a new attack, update sheet if one is ongoing). Nothing auto-submits.
+
+**Review screen** (`VoiceReview`, v4, 2026-11-29): the `SummaryList` card plus one amber `StatusNotice` naming every guess (side not heard, pain number not heard, start not placed). Save disabled while any pain number is a guess. **Make changes** opens `LiveAttackForm`/`UpdateAttackForm` prefilled (`voiceDraft` prop). Save and the prefill share `utils/voiceDraftEntry.ts`. Draft times are ISO (`startAt`, dose `at`), never minutes-ago — rounding showed spoken times a minute early.
+
+**Handoff:** Intent writes `CapacitorStorage.pendingVoiceEntry` to UserDefaults; `consumePendingVoiceEntry()` reads it. Key duplicated in Swift and TS. Web layer **waits** (`awaitPendingVoiceEntry`) rather than reading once. Three answers handed as JSON, stay separate — `started` parsed only by `parseStartOffset`.
+
+**Intent rules:** Four required questions (optional = never prompted). Fourth is third asked twice. App Intents need iOS 16. `CFBundleDisplayName` and `CFBundleName` both "Lidd". `INAlternativeAppNames` max 3 (fourth = refuse to install). `voiceHandledRef` releases when sheet closes.
+
+**Voice parse rules** (each exists because a real transcript broke):
+- Needles < 4 chars: exact word match. Longer: 4-char prefix. Soundex for mis-transcribed areas (guarded: whole word 3+ chars AND number within 15 chars). Literally-claimed words never sound-matched.
+- `AREA_SYNONYMS` matched before anatomical terms. Relief phrases blanked before area extraction (`maskPhrases`).
+- Severity per area. `DEFAULT_SEVERITY` (5) tracked by `severityHeard`/`severityHeardFor`. Review screen must use `severityHeardFor`.
+- Side-less mention selects both sides. "Nearest" biased forward.
+- Start times checked after relative phrases. Bare hour refused. Every dose is its own reading. Meds match `recentMeds` first.
+- A dose's "9:20" with no part of day takes whichever half of the day falls between the start (an update: the attack's real start, `attackStart`) and now; two fit = no time given; "14:30" taken as said. Review shows the times Save will store. Side-less area still selects both sides; `sideHeardFor` lets the review say so.
 
 `src/utils/voiceParse.ts` is deliberately low-precision — substring/prefix matching against the user's own chip lists, not NLP:
 

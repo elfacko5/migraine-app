@@ -1,6 +1,23 @@
 # Viewport-height architecture — why it looks like this
 
-The invariants are in `CLAUDE.md`. This is the confirmed-on-device iOS bug behind them, kept because several plausible fixes shipped and made things worse before the current one stuck (see git log around `5bf13a4`…`a25b2fa`).
+The invariants come first. After them is the confirmed-on-device iOS bug behind them, kept because several plausible fixes shipped and made things worse before the current one stuck (see git log around `5bf13a4`…`a25b2fa`).
+
+## Rules
+
+*Moved out of `CLAUDE.md` on 2026-11-29. Read these first; the sections after them are the reasoning.*
+
+### Viewport architecture
+
+**Don't revert to `position: fixed`.**
+
+Root: `position: relative`, `height: var(--app-height, 100dvh)`, `translateY(var(--app-offset, 0px))`, `overflow-hidden`. Everything floating is `position: absolute` against the root. Scrolling in nested `h-full overflow-y-auto` div. `html`/`body`: `overflow: hidden; height: 100%`.
+
+Invariants: `--app-height` tracks real viewport (trusts `window.screen` on cold PWA relaunch). `--app-offset` pins shell when keyboard is up (both height and offset required). **Never `position: fixed`** for shell-anchored elements. Root transform is plain `translateY` (not `will-change: transform`).
+
+### iOS form-field quirks
+
+- Focus zoom: viewport meta has `maximum-scale=1, user-scalable=no` (only Capacitor WebView honours these).
+- Date/time inputs: `appearance: none` in `index.css` drops native sizing.
 
 This exists because of a real, confirmed-on-device iOS bug, found only after several failed fix attempts based on screenshots alone (see git log around commits `5bf13a4`…`a25b2fa` for the full trail):
 

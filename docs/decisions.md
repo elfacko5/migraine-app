@@ -1,6 +1,6 @@
 # Decision log
 
-Why things are the way they are, and what was tried and rejected. `CLAUDE.md` covers *how* each piece works; this is the record of the calls behind them, so they don't get re-litigated or accidentally reverted.
+Why things are the way they are, and what was tried and rejected. `CLAUDE.md` and the area files it points to cover *how* each piece works; this is the record of the calls behind them, so they don't get re-litigated or accidentally reverted.
 
 ## Platform
 

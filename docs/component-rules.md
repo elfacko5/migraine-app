@@ -1,6 +1,23 @@
 # Shared component rules
 
-Extended notes for shared UI components. Rules are in CLAUDE.md; this file carries API details, state machines, and design reasoning.
+Rules for shared UI components first, then API details, state machines, and design reasoning.
+
+## Rules
+
+*Moved out of `CLAUDE.md` on 2026-11-29. Read these first; the sections after them are the reasoning.*
+
+### Sheet
+
+`Sheet.tsx`: full-screen, `flush` / `bareHeader` modes. Topmost open sheet makes everything behind it `inert`/`aria-hidden` (`syncModal` — DOM order, not open order). `data-modal-exempt` for toast. Focus moves in on open, back to opener on close (`recentPress`).
+
+### Shared components
+
+- **`ChipSelector`**: pill toggles with "Add custom…". States from `chipStyles.ts`.
+- **`DateTimeField`**: two fields (time + combined date-time). Native `UIDatePicker` plugin on iOS (`LiddDatePickerPlugin`). Time bounds day-scoped. Auto-open opens time half.
+- **`NotificationSettings`**: real toggle switch (`role="switch"`). `BellIcon`, not emoji.
+- **`SnapshotRow`**: card on continuous rail. Timestamp knocks gap in line (bg matches parent surface). Pain areas first, sections named and separated by hairlines. `no_change` renders as "No change" (severities carried forward but not repeated; symptoms/reliefs not carried forward).
+- **Icons** (`drawnIcons.tsx`): `svg()` helper 24×24, `currentColor` stroke 1.5. Med forms at 1.75. **No emoji ever.** Lucide for UI affordances; hand-drawn for domain marks. Triggers have icons too. `MedIcon` shared by all readers. `MedIcon` call sites at `h-4`.
+- **`InlineNote`/`Toast`/`ValueSheet`**: medication flows' shared parts. Toast z-60, 5s minimum.
 
 ## Sheet (`Sheet.tsx`)
 

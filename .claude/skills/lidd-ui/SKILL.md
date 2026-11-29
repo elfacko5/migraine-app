@@ -11,7 +11,8 @@ not ugly code — it is a new screen that quietly looks like a different app,
 which then costs a review round to spot and a second round to fix.
 
 Every rule below was paid for that way. Read the checklist, then read the
-matching section of `CLAUDE.md` for anything you are about to touch.
+area's file in `docs/` for anything you are about to touch (the table at the
+top of `CLAUDE.md` says which; `docs/design-system.md` for any look).
 
 ## Before writing the component
 
@@ -61,7 +62,7 @@ renders 2px taller than the primary beside it.
 `control-compact` pair · `px-gutter sm:px-gutter-wide`. Not `rounded-xl`,
 `rounded-[1.25rem]`, `p-4` or `h-11` for these. `inset`,
 `field-lg` and `badge-sm` are temporary drift — never in new
-code. Table in CLAUDE.md, "Shape roles".
+code. Table in `docs/design-system.md`, "Shape roles".
 
 **Selected states are a tint, never the solid accent.** `chipClass` /
 `CHIP_ON` / `CHIP_OFF` from `utils/chipStyles.ts`. Solid accent means *action*
