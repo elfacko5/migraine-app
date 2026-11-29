@@ -378,7 +378,7 @@ June, in chat: the "medication X, 2 of 10" figures should not be shown on Today.
 - Step 2: the exact duplicate (same name, form and strength) is a plain block on **Next**, which stays focusable and announces why. Different form, or same form with a different strength, is allowed.
 - Step 3: one dose (stepper) and the optional limits, never pre-filled; the usual-dose-above-max notice blocks nothing.
 - Add writes the entry with `form` stored (M1 stops being only read-time for new entries), then shows the plain message "Sumatriptan 50 mg tablet was added to your medicines." (no Undo).
-- **The plain message needs a small new Lidd toast component** (message only, at least 5 s, `aria-live`, pauses while the page is hidden). I corrected my earlier note: Lidd has none today.
+- **The plain message needs a small new Lidd toast component** (message only, at least 5 s, `aria-live`, pauses while the page is hidden; since 2026-11-29 it goes when the app is backgrounded instead). I corrected my earlier note: Lidd has none today.
 
 **State in `App.tsx`:** the single `medEditor` state splits into an add-wizard state and the existing edit state. `recentMeds`, the widget and sync are untouched.
 

@@ -4,9 +4,11 @@ import { onSheetOpen } from './modalStack';
 // A plain message that appears and goes: no button, no Undo (June, 2026-11-17).
 // Lidd had no toast; this is it, message only.
 //
-// - Stays at least 5 s, and the clock **pauses while the page is hidden**: it
-//   restarts in full when the app comes back, so a message shown just before
-//   backgrounding is still there to read.
+// - Stays 5 s, and **goes when the app is backgrounded** (June, 2026-11-29).
+//   It used to pause and restart in full on return, which greeted someone
+//   who saved and left at once with a message they had already read
+//   ("Attack logged. Next check-in at …" — the time is in the notification
+//   too). An unread message lost this way is the accepted cost.
 // - Goes as soon as a sheet opens over it (`onSheetOpen`).
 // - `role="status"` + `aria-live="polite"`: announced without taking focus.
 // - `absolute`, never `fixed`, against the app root (viewport-architecture),
@@ -33,12 +35,14 @@ export function Toast({ message, onDone, lift = false }: {
   useEffect(() => {
     if (!message) return;
     let timer: number | undefined;
-    const start = () => { window.clearTimeout(timer); timer = window.setTimeout(() => onDoneRef.current(), TOAST_MS); };
+    const start = () => { timer = window.setTimeout(() => onDoneRef.current(), TOAST_MS); };
     const onVisibility = () => {
-      if (document.visibilityState === 'hidden') window.clearTimeout(timer);
-      else start();
+      if (document.visibilityState === 'hidden') onDoneRef.current();
     };
-    if (document.visibilityState !== 'hidden') start();
+    // Shown while hidden (a write landing as the app goes away) has nothing to
+    // say on return either.
+    if (document.visibilityState === 'hidden') { onDoneRef.current(); return; }
+    start();
     document.addEventListener('visibilitychange', onVisibility);
     // A sheet opening over the message ends it (June, 2026-11-29): the toast
     // sits above every sheet, so it would otherwise cover the sheet's rows
