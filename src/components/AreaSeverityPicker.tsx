@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { SideLabel } from './SideLabel';
+import { Chevron } from './settingsUi';
 import { useUiTheme } from '../hooks/useUiTheme';
 import { CHIP_ON } from '../utils/chipStyles';
 import { sevTextClass } from '../utils/severity';
@@ -44,6 +45,7 @@ export function AreaSeverityPicker({ value, onChange, previousValue }: Props) {
   const active = activeArea && activeArea in value
     ? activeArea
     : (stacked[0] ?? null);
+  const others = stacked.filter((a) => a !== active);
 
   const selectedCount = (view: DiagramView) =>
     view.zones.filter((z) => z.name in value).length;
@@ -146,18 +148,17 @@ export function AreaSeverityPicker({ value, onChange, previousValue }: Props) {
         />
       </div>
 
-      {/* One card, every selected area, **newest on top** (2026-11-27,
-          against `UpdNowMapDark`): the focused area opens with its 1–10 grid,
-          the rest are one-line rows — name, value, "was X" — that open when
-          tapped. Before this the card showed only the focused area, so the
-          others were visible only as fills on the head. Solid `bg-bg-raised`
-          at `rounded-card`, hairlines between rows, as the board's `.grp`.
+      {/* The area being changed gets its own card; every other selected
+          area sits in a second card under "Also selected · tap to change",
+          newest on top, one line each with a chevron (Sunny, 2026-11-29).
+          Before, all of them shared one card (2026-11-27, against
+          `UpdNowMapDark`) and only the open area's bold name and grid said
+          which one the grid was changing — with three or four areas listed
+          it wasn't clear, and the closed rows didn't read as tappable.
           Header is name (+ "was X") against a plain "Remove" text link, not
           an icon button — the board never uses an icon here. */}
       {active && (
-        <div className="overflow-hidden rounded-card bg-bg-raised">
-          {stacked.map((area, idx) => area === active ? (
-        <div key={area} className={`px-4 py-3 space-y-2.5 ${idx > 0 ? 'border-t border-bg-border' : ''}`}>
+        <div className="rounded-card bg-bg-raised px-4 py-3 space-y-2.5">
           <div className="flex items-center justify-between gap-2">
             <span className="text-base font-semibold text-text-primary">
               {active}
@@ -193,7 +194,12 @@ export function AreaSeverityPicker({ value, onChange, previousValue }: Props) {
             <span>10 worst</span>
           </div>
         </div>
-          ) : (
+      )}
+      {active && others.length > 0 && (
+        <div className="space-y-1.5">
+          <p className="text-sm text-text-secondary">Also selected · tap to change</p>
+          <div className="overflow-hidden rounded-card bg-bg-raised">
+            {others.map((area, idx) => (
             <button key={area} type="button" onClick={() => setActiveArea(area)}
               aria-label={`${area}, ${value[area]}${previousValue?.[area] !== undefined ? `, was ${previousValue[area]}` : ''}. Change`}
               className={`flex min-h-target w-full items-center gap-2 px-4 py-3 text-left transition-colors hover:bg-bg-elevated ${idx > 0 ? 'border-t border-bg-border' : ''}`}>
@@ -202,8 +208,10 @@ export function AreaSeverityPicker({ value, onChange, previousValue }: Props) {
               {previousValue?.[area] !== undefined && (
                 <span className="text-sm text-text-secondary">was {previousValue[area]}</span>
               )}
+              <Chevron />
             </button>
-          ))}
+            ))}
+          </div>
         </div>
       )}
     </div>
