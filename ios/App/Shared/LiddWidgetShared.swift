@@ -10,11 +10,10 @@ import Foundation
 //
 // **Nothing here derives anything.** Every figure the widget draws was
 // computed in `src/utils/widgetSnapshot.ts` by the same functions Today uses.
-// `windowDoses` is carried but not currently read: the 24-hour count it feeds
-// was dropped from the design. If that count returns, summing it belongs
-// here — the total decays on its own as doses age out, so a frozen number
-// would over-report exactly when it matters. Resolving units from free text,
-// and excluding retired entries, stay on the web side either way.
+// The one exception is `Dose.unitsInWindow(at:)`, which sums `windowDoses`
+// for the entry's moment — the total decays on its own as doses age out, so a
+// frozen number would over-report exactly when it matters. Resolving units
+// from free text, and excluding retired entries, stay on the web side.
 enum LiddWidgetShared {
     /// Must match the App Group on both targets' entitlements.
     static let appGroup = "group.com.sunny.migrainetracker2"
@@ -67,6 +66,17 @@ struct LiddSnapshot: Codable {
         let windowDoses: [Event]
         let maxPerDay: Double?
         let nextAllowedAt: String?
+
+        /// Units of this drug inside the rolling 24 h ending at `now` — the
+        /// same window `unitsInWindow` uses on the web side (start exclusive,
+        /// end inclusive). Arithmetic only; the units were resolved there.
+        func unitsInWindow(at now: Date) -> Double {
+            let from = now.addingTimeInterval(-86_400)
+            return windowDoses.reduce(0) { sum, event in
+                guard let at = LiddDate.parse(event.at), at > from, at <= now else { return sum }
+                return sum + event.units
+            }
+        }
     }
 
     let v: Int
@@ -112,9 +122,9 @@ enum LiddDate {
 enum LiddElapsed {
     /// `formatElapsed` — "just now" / "45m" / "5h" / "5h 2m". The ongoing
     /// attack's headline, matching the Today hero.
-    /// Stays lowercase to match `formatElapsed`, which the app renders as
-    /// "Started just now". The widget shows it bare, so its one call site
-    /// capitalises — see `sentenceCased`.
+    /// The widget now sets these values in the board's spaced units ("1 h 12
+    /// min", in `StateBlock.elapsed`); this stays as the TS mirror, and its
+    /// boundaries are what `nextShortChange` schedules against.
     static func short(since start: Date, at now: Date) -> String {
         let totalMin = max(0, Int(now.timeIntervalSince(start) / 60))
         let h = totalMin / 60
@@ -132,25 +142,24 @@ enum LiddElapsed {
     /// the TS pair is: this one only ever stands alone as a headline, where
     /// `formatElapsed` renders mid-sentence as "Started just now".
     static func long(since start: Date, at now: Date) -> String {
+        guard let (n, unit) = longParts(since: start, at: now) else { return "Just now" }
+        return "\(n) \(unit)"
+    }
+
+    /// `long` split into its figure and unit — ("12", "days") — so the widget
+    /// can set the unit a step down from the number. Nil under a minute,
+    /// where the wording is "Just now" and has no figure.
+    static func longParts(since start: Date, at now: Date) -> (String, String)? {
         let seconds = now.timeIntervalSince(start)
-        if seconds < 60 { return "Just now" }
+        if seconds < 60 { return nil }
         let totalMin = Int(seconds / 60)
         let days = totalMin / 1440
         let hours = (totalMin % 1440) / 60
         let mins = totalMin % 60
-        func unit(_ n: Int, _ word: String) -> String { "\(n) \(word)\(n == 1 ? "" : "s")" }
+        func unit(_ n: Int, _ word: String) -> (String, String) { ("\(n)", "\(word)\(n == 1 ? "" : "s")") }
         if days > 0 { return unit(days, "day") }
         if hours > 0 { return unit(hours, "hour") }
         return unit(mins, "minute")
-    }
-
-    /// Capitalises the first character and nothing else — for the widget's
-    /// ongoing headline, which renders `short` on its own where the app
-    /// prefixes it with "Started". Not `.capitalized`, which would also
-    /// rewrite "3h 20m".
-    static func sentenceCased(_ value: String) -> String {
-        guard let first = value.first else { return value }
-        return first.uppercased() + value.dropFirst()
     }
 
     /// When `short(since:at:)` next reads differently — the next whole minute

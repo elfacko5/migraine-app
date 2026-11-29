@@ -43,7 +43,8 @@ WidgetKit calls the provider's `timeline(in:completion:)` to get entries. The pr
 ## Content layout rules
 
 - Content **top-left anchored**, mark (the Lidd logo/icon) **bottom-right** in every widget family/state.
-- `prominent` text style only for a **lone figure** (e.g. "3 days" on a no-attack widget). An ongoing attack never qualifies — it has too many elements.
+- `prominent` text style only for a **lone figure** (e.g. "12 days" on a no-attack widget). An ongoing attack never qualifies — it has too many elements.
+- Since 2026-11-29 the widget is the v4 card: eyebrow, figure with stepped-down units, solid `SevBox`, `bg-surface` ground. The 24 h dose count is summed on the widget side from `windowDoses` (`Dose.unitsInWindow(at:)`).
 - No monthly figures on the widget (§9.2 of the research dossier).
 - Palette is mirrored by hand from the web layer's CSS tokens — there's no shared source. Change a token → change the Swift `Color.liddSeverity` / `Color.liddAccent` etc.
 

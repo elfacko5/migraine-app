@@ -26,7 +26,7 @@ import UIKit
 //
 // The widget gets none of the app's protections: no BrightnessOverlay, no
 // attack-mode theme, no text-size control. So it stays at the quiet end on its
-// own — warm charcoal ground, never a large accent fill, and no #fff.
+// own — warm charcoal card, never a large accent fill, and no #fff.
 private extension Color {
     init(hex: UInt32) {
         self.init(
@@ -141,17 +141,16 @@ struct LiddProvider: TimelineProvider {
             }
         }
 
-        // The minimum-gap line is the only dose figure that expires on its
-        // own, so it is the only one that needs an entry.
-        //
-        // The rolling 24-hour count used to need one at each dose's expiry —
-        // that count is no longer shown (the design trimmed this column to
-        // the time, the name and the next dose), so those entries would be
-        // refreshes for a figure nobody reads. `windowDoses` stays in the
-        // payload: it is what the count would be rebuilt from, and it is the
-        // half that cannot be recomputed on the widget's side.
-        if let dose = snapshot?.dose, let next = LiddDate.parse(dose.nextAllowedAt), next > now {
-            dates.append(next)
+        // Dose figures that change by themselves: the minimum-gap line, and
+        // the 24 h count each time a dose ages out of the window.
+        if let dose = snapshot?.dose {
+            if let next = LiddDate.parse(dose.nextAllowedAt), next > now { dates.append(next) }
+            for event in dose.windowDoses {
+                if let at = LiddDate.parse(event.at) {
+                    let out = at.addingTimeInterval(86_400)
+                    if out > now { dates.append(out) }
+                }
+            }
         }
 
         let entries = Array(Set(dates)).sorted().prefix(120).map {
@@ -166,6 +165,22 @@ struct LiddProvider: TimelineProvider {
 }
 
 // MARK: - Views
+//
+// **The v4 card (2026-11-29).** The W1/W2 boards restyled the widget into the
+// app's card language: an uppercase eyebrow naming the state, a headline
+// figure whose units step down in size and tone, and severity as the solid
+// filled number the Logs row already uses (`sevFillClass`, `text-bg-base`).
+// The widget *is* the card here — a home screen has no page under it — so it
+// takes `bg-surface`, not the page's `bg-base`.
+//
+// What the boards drew and this deliberately leaves out: the attack-free
+// "last 4 weeks" grid and calendar, the "↓ from 9" comparison and the monthly
+// "4/10 triptan days" figure. All three are monthly figures on a surface seen
+// thirty times a day — the §9.2 reason the widget carries none (decisions.md,
+// "Home-screen widget"). The buttons wait for deep links.
+//
+// What it keeps that the boards dropped on the smaller families: the
+// trajectory line (direction C, which the redesign diff lists as code-ahead).
 
 private func timeOfDay(_ date: Date) -> String {
     let f = DateFormatter()
@@ -174,27 +189,82 @@ private func timeOfDay(_ date: Date) -> String {
     return f.string(from: date)
 }
 
-/// The label above the headline — the shape both Today hero cards use.
-/// The label above the headline — the shape both Today hero cards use.
+/// "Tue 17 Nov", in the reader's locale order.
+private func shortDate(_ date: Date) -> String {
+    let f = DateFormatter()
+    f.setLocalizedDateFormatFromTemplate("EEE d MMM")
+    return f.string(from: date)
+}
+
+/// Whole units print bare, halves keep their decimal — "1", "1.5".
+private func unitsText(_ n: Double) -> String {
+    n.rounded() == n ? String(Int(n)) : String(format: "%.1f", n)
+}
+
+/// The state's name, above everything else — the board's eyebrow.
 ///
-/// **15pt, not the 12pt caption it started at.** Beside a 26pt headline the
-/// caption size read as a footnote to the figure rather than as the thing
-/// naming it, and on the attack-free card — where these two lines are the
-/// entire widget — that was the whole composition (Sunny, 2026-09-01). It is
-/// the same size in every state, so the label and the headline keep one
-/// relationship wherever they appear.
-private struct LiddLabel: View {
+/// 12pt uppercase, tracked: the same exception the Insights stat tile labels
+/// take to the 14pt caption floor, for the same kind of label. It names the
+/// card rather than being read as a sentence, which is what lets it be small.
+/// The dot marks the live state only, in the accent because it is the brand's
+/// mark of "this is happening", not a severity.
+private struct Eyebrow: View {
     let text: String
+    var live: Bool = false
+
     var body: some View {
-        Text(text)
-            .font(LiddFont.subheadline())
-            .foregroundColor(.liddSecondary)
-            .lineLimit(1)
-            .minimumScaleFactor(0.8)
-            // No trailing inset any more: the mark moved to the bottom-right,
-            // which is empty in every state, so the label has its full width
-            // back. That inset existed because an `.overlay` takes no layout
-            // space and "Ongoing attack" ran straight under a top-right mark.
+        HStack(spacing: 5) {
+            if live {
+                Circle()
+                    .fill(Color.liddAccent)
+                    .frame(width: 6, height: 6)
+                    .accessibilityHidden(true)
+            }
+            Text(text.uppercased())
+                .font(.custom(LiddFont.semibold, size: 12, relativeTo: .caption))
+                .tracking(0.5)
+                .foregroundColor(.liddSecondary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+        }
+    }
+}
+
+/// A headline figure built from (number, unit) pairs: numbers large in the
+/// primary tone, units a step down in the secondary — "1 h 12 min", "12 days".
+/// Concatenated `Text`, so it stays one line that scales down as one.
+private struct Figure: View {
+    let parts: [(String, String)]
+    var size: CGFloat = 30
+
+    var body: some View {
+        parts.enumerated().reduce(Text("")) { text, item in
+            let (index, part) = item
+            return text
+                + Text(index == 0 ? part.0 : " \(part.0)")
+                    .font(LiddFont.fixed(size))
+                    .foregroundColor(.liddPrimary)
+                + Text(part.1.isEmpty ? "" : " \(part.1)")
+                    .font(.custom(LiddFont.medium, fixedSize: (size * 0.55).rounded()))
+                    .foregroundColor(.liddSecondary)
+        }
+        .lineLimit(1)
+        .minimumScaleFactor(0.6)
+    }
+}
+
+/// The solid severity number — `SevBox` / `sevFillClass` with `text-bg-base`.
+private struct SevBox: View {
+    let severity: Int
+    var body: some View {
+        Text("\(severity)")
+            .font(LiddFont.fixed(15))
+            .foregroundColor(.liddBase)
+            .frame(minWidth: 24, minHeight: 24)
+            .background(
+                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                    .fill(Color.liddSeverity(severity))
+            )
     }
 }
 
@@ -202,20 +272,16 @@ private struct LiddLabel: View {
 ///
 /// This is the half two numbers cannot say — whether it is climbing or easing
 /// off — and it is most of what someone glancing at a home screen wants to
-/// know. It is the same mark the Logs list draws on each row, and follows the
-/// same two rules for the same reasons:
+/// know. It follows the Logs sparkline's two rules for the same reasons:
 ///
 /// - **The y-domain is pinned to 0…10.** Fitted to its own range, a run of
-///   3→4 would draw the identical shape to one of 2→9, every line filling its
-///   box regardless of what it describes.
+///   3→4 would draw the identical shape to one of 2→9.
 /// - **The colour is the severity ramp at the attack's peak**, not the accent.
-///   Colour carries magnitude everywhere else here; a green line under a
-///   terracotta 9 would have the widget contradicting itself.
 ///
 /// Readings are spaced evenly rather than by their timestamps, matching
-/// `SeveritySparkline`. Reminders are answered when they are answered, so the
-/// gaps between them say more about the diary than the attack — and at this
-/// width a true time axis would bunch a cluster into a single pixel.
+/// `SeveritySparkline`; at this width a true time axis would bunch a cluster
+/// into a single pixel. **No dots** — they were the fifth thing competing for
+/// a 158pt square.
 private struct TrajectoryLine: View {
     let series: [LiddSnapshot.Ongoing.Reading]
     let peak: Int
@@ -231,28 +297,18 @@ private struct TrajectoryLine: View {
                 let clamped = min(max(reading.severity, 0), 10)
                 return CGPoint(x: inset + x, y: inset + h * (1 - CGFloat(clamped) / 10))
             }
-            ZStack {
-                Path { path in
-                    guard let first = points.first else { return }
-                    path.move(to: first)
-                    for point in points.dropFirst() { path.addLine(to: point) }
-                }
-                .stroke(
-                    Color.liddSeverity(peak),
-                    style: StrokeStyle(lineWidth: 1.75, lineCap: .round, lineJoin: .round)
-                )
-                // **No dots.** `SeveritySparkline` draws `dot={false}` and
-                // this should have matched it from the start — the dots came
-                // off the design canvas, where the mark sat alone on a bigger
-                // artboard. On a 158pt widget carrying a label, a duration, a
-                // line and two figures they were the fifth thing competing for
-                // the same square, and the line says everything they did.
+            Path { path in
+                guard let first = points.first else { return }
+                path.move(to: first)
+                for point in points.dropFirst() { path.addLine(to: point) }
             }
+            .stroke(
+                Color.liddSeverity(peak),
+                style: StrokeStyle(lineWidth: 1.75, lineCap: .round, lineJoin: .round)
+            )
         }
         .frame(height: height)
-        // Every value it encodes is printed in the line beneath it, so a
-        // screen reader gets numbers rather than a shape — the rule
-        // `SeverityBreakdown`'s sparklines already follow.
+        // Every value it encodes is printed beside it.
         .accessibilityHidden(true)
     }
 }
@@ -263,60 +319,73 @@ private struct StateBlock: View {
     /// read the clock itself would be right when first rendered and wrong for
     /// every pre-rendered entry after it.
     let entryDate: Date
-    /// True on the medium family when there is no dose column beside this —
-    /// off an attack, or during one where nothing has been taken. The block
-    /// then owns the full width, so the headline grows to match: at the
-    /// small-family size it left two thirds of the widget empty and read as a
-    /// layout that had failed rather than one with nothing more to say.
+    /// True on the medium family off an attack, where the figure owns the
+    /// full width. An ongoing attack never qualifies: label, duration, line and
+    /// pain row overflow ~126pt of content height at the larger size.
     var prominent: Bool = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             if let ongoing = snapshot?.ongoing, let started = LiddDate.parse(ongoing.startedAt) {
-                LiddLabel(text: "Ongoing attack")
-                // The app's own wording, computed for this entry's moment —
-                // see `LiddElapsed`. `Text(_:style:.relative)` ticked itself
-                // for free but rendered seconds under the hour, putting a
-                // stopwatch on the home screen of an app built to sit still.
-                Text(LiddElapsed.sentenceCased(LiddElapsed.short(since: started, at: entryDate)))
-                    .font(LiddFont.fixed(prominent ? 34 : 26))
-                    .foregroundColor(.liddPrimary)
+                Eyebrow(text: "Attack ongoing", live: true)
+                // The app's own figure, computed for this entry's moment — see
+                // `LiddElapsed`. Never `Text(_:style:.relative)`, which ticks
+                // seconds under the hour.
+                elapsed(since: started)
+                Spacer(minLength: 8)
+                if ongoing.series.count > 1 {
+                    // Dropped on a single reading, which has no trajectory.
+                    TrajectoryLine(series: ongoing.series, peak: ongoing.severityPeak, height: 26)
+                        .padding(.bottom, 6)
+                }
+                HStack(spacing: 7) {
+                    SevBox(severity: ongoing.severityNow)
+                    // The peak on its own line: "pain now · peak 6" on one
+                    // line truncated on the small family. A live card must
+                    // never let the present figure stand for the worst one,
+                    // so the peak is what this keeps, not what it cuts.
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text("pain now")
+                            .font(LiddFont.footnote())
+                            .foregroundColor(.liddSecondary)
+                        if ongoing.severityNow != ongoing.severityPeak {
+                            Text("peak \(ongoing.severityPeak)")
+                                .font(LiddFont.caption())
+                                .foregroundColor(.liddSecondary)
+                        }
+                    }
                     .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-                // **No "since it started" line.** The label above already
-                // says an attack is ongoing, and a duration under it cannot
-                // mean anything else — the sentence restated its own heading.
-                Spacer(minLength: 10)
-                severity(ongoing)
+                    .minimumScaleFactor(0.8)
+                }
             } else if let ended = LiddDate.parse(snapshot?.lastEndedAt) {
-                // `AttackFreeCard`'s own label, to the hyphen. It read "Since
-                // your last attack", which was drift rather than a decision —
-                // and the widget's phrasing was the worse of the two anyway,
-                // naming the thing that happened rather than the stretch since
-                // it. The app has one string for this; so does the widget.
-                LiddLabel(text: "Attack-free for")
-                // **The same size as the ongoing duration, deliberately.**
-                // It was 34/44, inherited from `AttackFreeCard` where the
-                // figure owns a full-width hero and can carry that scale. On a
-                // widget it simply dominated — and worst when the number was
-                // least interesting, since "just now" and "1 minute" are long
-                // strings where "8 days" is short. The headline is the
-                // headline whatever the state is; only the content differs.
-                Text(LiddElapsed.long(since: ended, at: entryDate))
-                    .font(LiddFont.fixed(prominent ? 34 : 26))
+                // `AttackFreeCard`'s word, in the eyebrow's form.
+                Eyebrow(text: "Attack-free")
+                if let parts = LiddElapsed.longParts(since: ended, at: entryDate) {
+                    Figure(parts: [parts], size: prominent ? 40 : 30)
+                } else {
+                    Text("Just now")
+                        .font(LiddFont.fixed(prominent ? 30 : 24))
+                        .foregroundColor(.liddPrimary)
+                }
+                Spacer(minLength: 8)
+                Text("Last one")
+                    .font(LiddFont.footnote())
+                    .foregroundColor(.liddSecondary)
+                Text(shortDate(ended))
+                    .font(.custom(LiddFont.medium, size: 15, relativeTo: .subheadline))
                     .foregroundColor(.liddPrimary)
                     .lineLimit(1)
-                    .minimumScaleFactor(0.7)
+                    .minimumScaleFactor(0.8)
             } else if snapshot?.hasAnyAttack == true {
                 // An attack is logged but none has ended — a diary that only
                 // holds a retrospective log with no end time. There is no
                 // duration to state, and inventing one would be worse.
-                LiddLabel(text: "Lidd")
+                Eyebrow(text: "Lidd")
                 Text("Nothing ongoing")
                     .font(LiddFont.headline())
                     .foregroundColor(.liddPrimary)
             } else {
-                LiddLabel(text: "Lidd")
+                Eyebrow(text: "Lidd")
                 Text(snapshot == nil ? "Open Lidd to set this up" : "Nothing logged yet")
                     .font(LiddFont.subheadline())
                     .foregroundColor(.liddPrimary)
@@ -325,125 +394,78 @@ private struct StateBlock: View {
         }
     }
 
-    /// The trajectory, then the figures it ends on.
-    ///
-    /// This is direction C off the design canvas, and it replaced a stat tile
-    /// — a large coloured numeral with the peak beside it and "Severity now"
-    /// beneath. The tile read cleanly but said only where the attack is, and
-    /// where it is going is the more useful half at a glance and the half the
-    /// app has to open to answer. The numeral stays, smaller, as the line's
-    /// endpoint rather than as the headline.
-    ///
-    /// **The line is dropped on a single reading**, which has no trajectory
-    /// and nothing to have peaked against yet — the same rule
-    /// `SeveritySparkline` follows in returning nothing below two points. The
-    /// figures still render, so the state never goes blank.
+    /// "1 h 12 min" / "45 min" / "3 h" / "Just now" — `formatElapsed`'s
+    /// values in the board's spaced units.
     @ViewBuilder
-    private func severity(_ ongoing: LiddSnapshot.Ongoing) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            if ongoing.series.count > 1 {
-                TrajectoryLine(
-                    series: ongoing.series,
-                    peak: ongoing.severityPeak,
-                    // 32 on the square family, not 38: the label went from
-                    // 12pt to 15pt and the small widget's ~126pt of content
-                    // height had no slack left. The line is the one element
-                    // here that reads the same a few points shorter — the
-                    // figures and labels around it do not.
-                    height: prominent ? 42 : 28
-                )
-            }
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                // Fixed rather than a text style: a figure in a layout with no
-                // room to grow. Every label around it still scales.
-                Text("\(ongoing.severityNow)")
-                    .font(LiddFont.fixed(20))
-                    .foregroundColor(.liddSeverity(ongoing.severityNow))
-                    .lineLimit(1)
-                Text(peakLine(ongoing))
-                    .font(LiddFont.caption())
-                    .foregroundColor(.liddSecondary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-            }
+    private func elapsed(since started: Date) -> some View {
+        let totalMin = max(0, Int(entryDate.timeIntervalSince(started) / 60))
+        let h = totalMin / 60
+        let m = totalMin % 60
+        if h == 0 && m == 0 {
+            Text("Just now")
+                .font(LiddFont.fixed(24))
+                .foregroundColor(.liddPrimary)
+        } else {
+            Figure(parts: (h > 0 ? [("\(h)", "h")] : []) + (m > 0 ? [("\(m)", "min")] : []))
         }
-    }
-
-    /// "now · peak 9", or just "now" when there is nothing to compare against.
-    /// One reading has not peaked yet, and an attack sitting at its worst says
-    /// so rather than printing the same number twice.
-    private func peakLine(_ ongoing: LiddSnapshot.Ongoing) -> String {
-        if ongoing.severityNow != ongoing.severityPeak { return "now · peak \(ongoing.severityPeak)" }
-        // "at its peak" already says the figure is current, so "now ·" in
-        // front of it was a word doing nothing on the most crowded surface in
-        // the app — and this is the commoner of the two cases.
-        return ongoing.series.count > 1 ? "at its peak" : "now"
     }
 }
 
+/// The medium family's second column during an attack: the last dose, and
+/// where it leaves the next 24 hours.
 private struct DoseBlock: View {
     let dose: LiddSnapshot.Dose
     let now: Date
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
+            Eyebrow(text: "Last taken")
+                .padding(.bottom, 2)
+            Text(dose.name)
+                .font(.custom(LiddFont.medium, fixedSize: 16))
+                .foregroundColor(.liddPrimary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
             if let taken = LiddDate.parse(dose.takenAt) {
-                Text("Taken \(timeOfDay(taken))")
+                Text(timeOfDay(taken))
                     .font(LiddFont.footnote())
                     .foregroundColor(.liddSecondary)
                     .lineLimit(1)
             }
-            Text(dose.name)
-                .font(.custom(LiddFont.medium, fixedSize: 18))
-                .foregroundColor(.liddPrimary)
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
+            Spacer(minLength: 6)
             if let next = LiddDate.parse(dose.nextAllowedAt), next > now {
-                // The user's own number, stated. Never an instruction — the
-                // rule every medication line in the app follows.
+                // The user's own number, stated. Never an instruction.
                 Text("Next dose from \(timeOfDay(next))")
                     .font(LiddFont.footnote())
                     .foregroundColor(.liddSecondary)
-                    .lineLimit(2)
-                    .padding(.top, 8)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                    .padding(.bottom, 4)
             }
+            // Back from the 2026-09 trim (backlog item 12): the only figure
+            // anywhere that answers "how much is already in me" without opening
+            // the app. "1 of 2" only when the user entered a max — the widget
+            // states a limit only when it was given one — and the same "of …
+            // in 24 h" shape `MedicationInput` uses.
+            let units = dose.unitsInWindow(at: now)
+            Text(dose.maxPerDay.map { "\(unitsText(units)) of \(unitsText($0))" } ?? unitsText(units))
+                .font(LiddFont.fixed(17))
+                .foregroundColor(.liddPrimary)
+                .lineLimit(1)
+            Text("in 24 h")
+                .font(LiddFont.caption())
+                .foregroundColor(.liddSecondary)
+                .lineLimit(1)
         }
     }
 }
 
-/// The app's mark, in the bottom-right corner.
-///
-/// **Bottom-right, not top-right** (Sunny, 2026-09-01). The top-right is the
-/// one corner every state already has content in — the label, on its own
-/// first line — so a mark there was always competing for it, and once the
-/// label grew to 15pt the square family read as crowded. The bottom-right is
-/// empty in every state: the ongoing block ends with its severity figure on
-/// the left, and the attack-free block is centred. Nothing has to make room
-/// for it, so the label gets its full width back.
-///
-/// It went inline ahead of the label for a day, which suited the artwork
-/// variant — the corner was then the picture's brightest region with no
-/// gradient over it. Inline it had to shrink to sit on the label's line, and
-/// being too small was the reason for moving it in the first place.
-///
-/// Rendered as a template — the artwork is a silhouette with a feathered alpha
-/// cut from `assets/icon.png`, so it takes a flat fill and cannot drag the
-/// icon's gradient onto a surface the palette keeps quiet. It is the accent
-/// sage because that is the brand's own colour and this is the brand's own
-/// mark; the "accent means action" rule governs controls, and this is not one.
+/// The app's mark, in the bottom-right corner — the one corner empty in every
+/// state (Sunny, 2026-09-01). A template silhouette in the accent sage: the
+/// brand's own colour on the brand's own mark, not a control.
 private struct LiddMark: View {
-    /// The gutter the content leaves clear for it: the mark plus a gap. One
-    /// constant, so the mark's size and the space kept for it cannot drift
-    /// apart — which is how it came to overlap the label while it lived in the
-    /// top-right, and how it came to overlap the attack-free headline once
-    /// this was deleted as dead.
-    ///
-    /// **It is not dead and was not only the "No change" button's.** The mark
-    /// is an overlay on the frame, so it takes no layout space and nothing
-    /// subtracts it from the text's own width: a headline measures its
-    /// `minimumScaleFactor` against the whole widget and shrinks only when the
-    /// text alone overflows, never because the mark is sitting on it. The
-    /// button needed this; so does every state without one.
+    /// The gutter the content leaves clear for it. The mark is an overlay and
+    /// takes no layout space, so without this the text runs underneath it.
     static let reservedWidth: CGFloat = 26
 
     var size: CGFloat = 19
@@ -465,40 +487,13 @@ struct LiddWidgetView: View {
     @Environment(\.widgetFamily) private var family
     let entry: LiddEntry
 
-    /// **One corner, every state: bottom-right** (Sunny, 2026-09-01, second
-    /// call the same day and this is the one that stands).
-    ///
-    /// It was briefly state-dependent — centred on the trailing edge off an
-    /// attack, so it sat on the block's own line rather than floating below a
-    /// centred block. That bought alignment at the cost of the rule this file
-    /// keeps restating: a mark that moves with the content is drift, and it
-    /// put the mark straight into the attack-free headline. The block is
-    /// top-anchored now, so the bottom-right corner is empty in every state
-    /// and there is nothing to align to anyway.
-    private let markAlignment: Alignment = .bottomTrailing
-
     var body: some View {
         content
-            // **The content leaves the mark's gutter clear; the mark does not
-            // defend it.** An overlay takes no layout space, so without this
-            // the text is proposed the full width and runs underneath the
-            // mark — worst on the square family off an attack, where the
-            // headline is centred on the mark's own line and "just now" is a
-            // long string where "8 days" is short. Padding here rather than
-            // per-block so one rule covers both families and every state.
             .padding(.trailing, LiddMark.reservedWidth)
-            // **Top-left in every state** (Sunny, 2026-09-01). It was centred
-            // for a few hours on the reasoning that a block pushed to the top
-            // of a flat widget leaves two thirds of it visibly empty — the
-            // "layout that has failed" reading. On screen that was the wrong
-            // call: the label is the top line of a card and reads as one, and
-            // an ongoing attack's block fills the height regardless, so only
-            // the two-line attack-free state was ever centred and it was the
-            // odd one out. Paired with the mark now fixed bottom-right, the
-            // composition is a diagonal rather than a stack floating in the
-            // middle.
+            // Top-left in every state, mark fixed bottom-right: a diagonal,
+            // not a stack floating in the middle (Sunny, 2026-09-01).
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .overlay(alignment: markAlignment) { LiddMark() }
+            .overlay(alignment: .bottomTrailing) { LiddMark() }
             .liddContainerBackground()
     }
 
@@ -507,18 +502,14 @@ struct LiddWidgetView: View {
         if family == .systemMedium, let dose = entry.snapshot?.dose {
             HStack(alignment: .top, spacing: 14) {
                 StateBlock(snapshot: entry.snapshot, entryDate: entry.date)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 Rectangle()
-                    .fill(Color.liddSurface)
+                    .fill(Color.liddRaised)
                     .frame(width: 1)
                 DoseBlock(dose: dose, now: entry.date)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             }
         } else if family == .systemMedium {
-            // **`prominent` only off an attack.** It exists to let a lone
-            // figure fill a medium widget; an ongoing attack carries a label,
-            // a duration, a trajectory and a severity row, which at the
-            // enlarged sizes overflows the ~126pt of content height.
             StateBlock(
                 snapshot: entry.snapshot,
                 entryDate: entry.date,
@@ -538,9 +529,9 @@ private extension View {
     @ViewBuilder
     func liddContainerBackground() -> some View {
         if #available(iOS 17.0, *) {
-            self.containerBackground(Color.liddBase, for: .widget)
+            self.containerBackground(Color.liddSurface, for: .widget)
         } else {
-            self.padding(16).background(Color.liddBase)
+            self.padding(16).background(Color.liddSurface)
         }
     }
 }
