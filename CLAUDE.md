@@ -209,7 +209,7 @@ Two entry points (Siri App Intent + Shortcut deep link), both landing in `App.ts
 - Severity per area. `DEFAULT_SEVERITY` (5) tracked by `severityHeard`/`severityHeardFor`. Review screen must use `severityHeardFor`.
 - Side-less mention selects both sides. "Nearest" biased forward.
 - Start times checked after relative phrases. Bare hour refused. Every dose is its own reading. Meds match `recentMeds` first.
-- A dose's "9:20" with no part of day takes the most recent one **after the start**. Side-less area still selects both sides; `sideHeardFor` lets the review say so.
+- A dose's "9:20" with no part of day takes whichever half of the day falls between the start (an update: the attack's real start, `attackStart`) and now; two fit = no time given; "14:30" taken as said. Review shows the times Save will store. Side-less area still selects both sides; `sideHeardFor` lets the review say so.
 
 ## Home-screen widget (WidgetKit)
 

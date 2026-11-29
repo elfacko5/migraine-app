@@ -1,4 +1,8 @@
+import { useRef, useState } from 'react';
+import type { Attack } from '../types';
 import type { VoiceDraft } from '../utils/voiceParse';
+import { voiceLogEntry, voiceUpdateEntry } from '../utils/voiceDraftEntry';
+import { formatTime } from '../utils/format';
 import { SummaryFooter, SummaryList } from './AttackSummaryParts';
 import { StatusNotice } from './StatusNotice';
 import { WarningIcon } from './icons';
@@ -21,24 +25,42 @@ import { dayTime, type SummaryRow } from '../utils/attackSummary';
  * The transcript sits under the card, quietly: it is there to check a row
  * against, not to read first.
  */
-export function VoiceReview({ draft, forUpdate, onClose, onSave, onMakeChanges }: {
+export function VoiceReview({ draft, attack, recentMeds, onClose, onSave, onMakeChanges }: {
   draft: VoiceDraft;
-  /** An update to the ongoing attack — no start time to show. */
-  forUpdate: boolean;
+  /** The ongoing attack this is an update to, or null for a new attack. */
+  attack: Attack | null;
+  recentMeds: Array<{ name: string; dose: string }>;
   onClose: () => void;
   onSave: () => void;
   onMakeChanges: () => void;
 }) {
   const headingRef = useHeadingFocus();
+  const forUpdate = attack !== null;
   // Read once, when the screen appears; it doesn't tick.
-  const now = new Date();
+  const [nowMs] = useState(() => Date.now());
+  const now = new Date(nowMs);
+  // Save waits on the notification prompt before the sheet closes; a second
+  // tap (or Make changes, then Save) would start a second attack.
+  const [saving, setSaving] = useState(false);
+  const savedRef = useRef(false);
+
+  // The readings Save will write, so every time shown is the time stored —
+  // a dose said before the start is moved to it, and the screen says so.
+  const entry = attack
+    ? (({ snapshot, extra }) => ({ snapshot, readings: extra }))(voiceUpdateEntry(draft, attack, recentMeds, nowMs))
+    : (({ snapshot, doseReadings }) => ({ snapshot, readings: doseReadings }))(voiceLogEntry(draft, recentMeds, nowMs));
+  const savedDoses = [entry.snapshot, ...entry.readings]
+    .filter((r) => r.medication)
+    .map((r) => ({ med: r.medication!, time: r.time }))
+    .sort((x, y) => x.time.localeCompare(y.time));
+  const clockText = (iso: string) => (new Date(iso).toDateString() === now.toDateString() ? formatTime(iso) : dayTime(iso, now));
 
   const names = Object.keys(draft.areas);
   // A zone named without a side selected both halves. Read back as one row,
   // "Temple, both sides", rather than as two temples that look heard.
   const shown = new Set<string>();
   const painRows: SummaryRow[] = [];
-  const guessedSides: string[] = [];
+  const sideNotes: string[] = [];
   for (const name of names) {
     if (shown.has(name)) continue;
     const m = name.match(/^(.*) (left|right)$/);
@@ -49,7 +71,11 @@ export function VoiceReview({ draft, forUpdate, onClose, onSave, onMakeChanges }
     shown.add(name);
     if (together && m) {
       shown.add(partner);
-      guessedSides.push(m[1].toLowerCase());
+      sideNotes.push(`No side was heard for the ${m[1].toLowerCase()}, so both are picked.`);
+    } else if (m && !draft.sideHeardFor[name]) {
+      // The zone was also named with a side, and this half is the one the
+      // side-less mention added — still a guess, just not a pair.
+      sideNotes.push(`${name} comes from a mention with no side.`);
     }
     painRows.push({
       key: `area-${name}`,
@@ -66,34 +92,44 @@ export function VoiceReview({ draft, forUpdate, onClose, onSave, onMakeChanges }
     : startUnplaced ? `“${draft.startedText}”`
     : 'Just now';
 
-  const doseRows: SummaryRow[] = draft.doses.length > 0
-    ? draft.doses.map((d, i) => ({
-      key: `dose-${i}`, label: i === 0 ? 'Medication' : '', srLabel: 'Medication',
-      // "at 21:20" alone when it's today, as a dose time is said — the
-      // started row above already names the day.
-      value: [d.name || 'Unnamed', d.dose, d.at ? `at ${dayTime(d.at, now).replace(/^today /, '')}` : null].filter(Boolean).join(' · '),
-    }))
-    : draft.medication
-      ? [{ key: 'dose-0', label: 'Medication', value: [draft.medication.name, draft.medication.dose].filter(Boolean).join(' · ') }]
-      : [];
+  const doseRows: SummaryRow[] = savedDoses.map(({ med, time }, i) => ({
+    key: `dose-${i}`, label: i === 0 ? 'Medication' : '', srLabel: 'Medication',
+    value: [
+      med.name || 'No name heard',
+      `${med.dose}${med.amount && med.amount > 1 && !med.dose.startsWith(String(med.amount)) ? ` × ${med.amount}` : ''}`,
+      `at ${clockText(time)}`,
+    ].filter(Boolean).join(' · '),
+  }));
+  const moved = draft.doses.filter((d) => d.at && !savedDoses.some(({ time }) => Math.abs(new Date(time).getTime() - new Date(d.at!).getTime()) < 60_000));
+  const unnamed = savedDoses.some(({ med }) => !med.name);
 
   const rows: SummaryRow[] = [
     ...painRows,
     ...(forUpdate ? [] : [{ key: 'start', label: 'Started', value: startValue }]),
-    ...(draft.wokeWithMigraine ? [{ key: 'woke', label: 'Woke up with it', value: 'Yes' }] : []),
+    // Attack-level answers an update can't change — not offered here.
+    ...(!forUpdate && draft.wokeWithMigraine ? [{ key: 'woke', label: 'Woke up with it', value: 'Yes' }] : []),
     ...doseRows,
     ...(draft.symptoms.length ? [{ key: 'symptoms', label: 'Also had', value: draft.symptoms.join(', ') }] : []),
     ...(draft.reliefs.length ? [{ key: 'reliefs', label: 'Tried', value: draft.reliefs.join(', ') }] : []),
-    ...(draft.triggers.length ? [{ key: 'before', label: 'Two days before', value: draft.triggers.join(', ') }] : []),
+    ...(!forUpdate && draft.triggers.length ? [{ key: 'before', label: 'Two days before', value: draft.triggers.join(', ') }] : []),
   ];
 
   const notes = [
     names.length === 0 && 'No pain area was heard.',
-    ...guessedSides.map((z) => `No side was heard for the ${z}, so both are picked.`),
+    ...sideNotes,
     unheardPain.length > 0 && `No pain number was heard for ${unheardPain.join(', ')}.`,
     startUnplaced && 'The start couldn’t be placed, so it’s saved as just now.',
+    ...moved.map((d) => `${d.name || 'A dose'} was heard at ${clockText(d.at!)}, before this attack started, so it’s saved at the start.`),
+    unnamed && 'A dose was heard without a medicine name.',
   ].filter((n): n is string => Boolean(n));
-  const canSave = names.length > 0 && draft.severityHeard;
+  const canSave = names.length > 0 && draft.severityHeard && !unnamed;
+
+  function save() {
+    if (savedRef.current) return;
+    savedRef.current = true;
+    setSaving(true);
+    onSave();
+  }
 
   return (
     // Page colour, not the sheet's `bg-surface` — see `PastAttackSaved`.
@@ -139,10 +175,10 @@ export function VoiceReview({ draft, forUpdate, onClose, onSave, onMakeChanges }
       </div>
       <SummaryFooter
         secondary="Make changes"
-        onSecondary={onMakeChanges}
-        onDone={onSave}
+        onSecondary={saving ? () => {} : onMakeChanges}
+        onDone={save}
         doneLabel="Save"
-        doneDisabled={!canSave}
+        doneDisabled={!canSave || saving}
       />
     </div>
   );

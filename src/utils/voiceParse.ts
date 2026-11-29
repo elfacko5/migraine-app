@@ -91,6 +91,10 @@ interface VoiceParseOptions {
   reliefs: string[];
   triggers: string[];
   recentMeds: Array<{ name: string; dose: string }>;
+  /** For an update: the ongoing attack's real start (ISO). A dose's clock
+   *  time is placed against this, not against the answer to "when did it
+   *  start?", which for an update says nothing about the attack. */
+  attackStart?: string;
 }
 
 const NUMBER_WORDS: Record<string, number> = {
@@ -782,9 +786,12 @@ function doseMinutesAgo(text: string, startMinutesAgo: number | null, now: numbe
   const hour = Number.isNaN(parsed) ? CLOCK_WORDS[rawHour.toLowerCase()] : parsed;
   if (hour === undefined || hour > 23 || minute > 59) return spoken;
 
+  // "14:30" names its half of the day; only 1–12 can mean either.
+  if (hour === 0 || hour > 12) return spoken;
+
   const startMs = startMinutesAgo === null ? null : now - startMinutesAgo * 60_000;
   const candidates = new Set<number>();
-  for (const h of new Set([hour % 12, (hour % 12) + 12, hour])) {
+  for (const h of [hour % 12, (hour % 12) + 12]) {
     for (const daysBack of [0, 1]) {
       const at = new Date(now);
       at.setHours(h, minute, 0, 0);
@@ -794,14 +801,14 @@ function doseMinutesAgo(text: string, startMinutesAgo: number | null, now: numbe
     }
   }
 
-  if (clock[1]) {
-    // Minutes said: the most recent occurrence after the start, else what it
-    // has always been (the most recent one, clamped to the start on save).
-    if (candidates.size === 0 || startMs === null) return spoken;
-    return (now - Math.max(...candidates)) / 60_000;
-  }
-  if (candidates.size !== 1) return null;
-  return (now - [...candidates][0]) / 60_000;
+  // Exactly one fits between the start and now: that's the one. More than one
+  // (a long attack, or no start to check against) is a guess either way, so
+  // the dose keeps "no time given", the same as a bare hour always has. None
+  // fits: with minutes said, the literal reading stands and the save clamps it
+  // to the start — the review says so.
+  if (candidates.size === 1) return (now - [...candidates][0]) / 60_000;
+  if (candidates.size === 0 && clock[1]) return spoken;
+  return null;
 }
 
 function extractDoses(text: string, startMinutesAgo: number | null = null, now: number = Date.now()): VoiceDose[] {
@@ -956,7 +963,8 @@ export function parseVoiceEntry(rawText: string, opts: VoiceParseOptions, starte
 
   // Correct each dose's name the same way the single medication is corrected,
   // so a second "trail" becomes Treo too.
-  const doses: VoiceDose[] = extractDoses(text, startMinutesAgo, now).map((d) => {
+  const doseStart = opts.attackStart ? (now - new Date(opts.attackStart).getTime()) / 60_000 : startMinutesAgo;
+  const doses: VoiceDose[] = extractDoses(text, doseStart, now).map((d) => {
     const corrected = correctAgainstHistory(d.name, opts.recentMeds);
     return corrected ? { ...d, name: corrected.name } : d;
   });

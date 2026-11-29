@@ -352,6 +352,7 @@ export default function App() {
       reliefs: sortedReliefs,
       triggers: sortedTriggers,
       recentMeds,
+      ...(ongoingAttack ? { attackStart: ongoingAttack.snapshots[0].time } : {}),
     }, startedText));
     setVoiceEditing(false);
     if (ongoingAttack) setUpdateAttackId(ongoingAttack.id);
@@ -903,7 +904,8 @@ export default function App() {
         {voiceDraft && !voiceEditing ? (
           <VoiceReview
             draft={voiceDraft}
-            forUpdate={false}
+            attack={null}
+            recentMeds={recentMeds}
             onClose={closeLogSheet}
             onSave={() => saveVoiceLog(voiceDraft)}
             onMakeChanges={() => setVoiceEditing(true)}
@@ -950,7 +952,8 @@ export default function App() {
           {voiceDraft && !voiceEditing ? (
             <VoiceReview
               draft={voiceDraft}
-              forUpdate
+              attack={updateAttack}
+              recentMeds={recentMeds}
               onClose={closeUpdateSheet}
               onSave={() => saveVoiceUpdate(voiceDraft, updateAttack)}
               onMakeChanges={() => setVoiceEditing(true)}

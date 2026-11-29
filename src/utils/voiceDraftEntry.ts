@@ -49,6 +49,9 @@ function heardDoses(draft: VoiceDraft, recentMeds: Array<{ name: string; dose: s
 export function voiceMeds(draft: VoiceDraft, recentMeds: Array<{ name: string; dose: string }>, untimed: DoseMode): SelectedMedication[] {
   const out: SelectedMedication[] = [];
   for (const { med, at } of heardDoses(draft, recentMeds)) {
+    // A dose with no name heard can't be a medicine row; the review says it
+    // was heard, and the step is where it gets one.
+    if (!med.name) continue;
     const entry = { ...newDoseEntry(at ? 'manual' : untimed), time: at ? isoToLocalInput(at) : '', amount: med.amount ?? 1 };
     const same = out.find((m) => m.name === med.name);
     if (same) same.doses.push(entry);
