@@ -185,10 +185,10 @@ export function MedicationEntry({
     <div className="space-y-3">
       {(recentMeds.length > 0 || customSelected.length > 0) && (
         <div className="space-y-2">
-          <p id="my-meds-label" className="text-xs font-semibold uppercase tracking-wider text-text-secondary">
-            My medications — pick any
-          </p>
-          <div className="flex flex-col gap-2.5" role="group" aria-labelledby="my-meds-label">
+          {/* No visible label (June, 2026-11-29): the step's own heading,
+              "Taken anything?", already says what the list is for. The group
+              keeps an accessible name for VoiceOver. */}
+          <div className="flex flex-col gap-2.5" role="group" aria-label="My medications">
             {dedupedRecentMeds.map((med) => {
               const selected = selectedFor(med.name);
               const library = findMedication(medications, med.name);

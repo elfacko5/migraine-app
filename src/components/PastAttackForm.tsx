@@ -91,9 +91,8 @@ const STEP_LABELS = ['When was it?', 'Where does it hurt?', 'Did you take anythi
 const STEP_SUBHEADS = [
   'Required: fill out date and time.',
   'Tap an area, then rate it. Required.',
-  // Plain "Optional" on every optional step (June, 2026-11-25): "pick any"
-  // already sits on the medication list's own label, and the chip checks
-  // say it.
+  // Plain "Optional" on every optional step (June, 2026-11-25): the chip
+  // checks say "pick any".
   'Optional',
   'Optional',
   'Optional',
