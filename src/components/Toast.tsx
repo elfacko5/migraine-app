@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 
 // A plain message that appears and goes: no button, no Undo (June, 2026-11-17).
 // Lidd had no toast; this is it, message only.
@@ -21,10 +21,17 @@ export function Toast({ message, onDone, lift = false }: {
    *  57px the scroll reserve grows by — the toast clears it too. */
   lift?: boolean;
 }) {
+  // The clock follows `message` only. `App` passes a fresh `onDone` arrow on
+  // every render, and with `onDone` in the deps each render (opening a sheet,
+  // a sync pull) restarted the 5 s — a toast shown just before opening the
+  // action sheet stayed on top of it (June, 2026-11-29).
+  const onDoneRef = useRef(onDone);
+  useEffect(() => { onDoneRef.current = onDone; }, [onDone]);
+
   useEffect(() => {
     if (!message) return;
     let timer: number | undefined;
-    const start = () => { window.clearTimeout(timer); timer = window.setTimeout(onDone, TOAST_MS); };
+    const start = () => { window.clearTimeout(timer); timer = window.setTimeout(() => onDoneRef.current(), TOAST_MS); };
     const onVisibility = () => {
       if (document.visibilityState === 'hidden') window.clearTimeout(timer);
       else start();
@@ -35,7 +42,7 @@ export function Toast({ message, onDone, lift = false }: {
       window.clearTimeout(timer);
       document.removeEventListener('visibilitychange', onVisibility);
     };
-  }, [message, onDone]);
+  }, [message]);
 
   return (
     <div
