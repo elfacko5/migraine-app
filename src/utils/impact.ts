@@ -23,7 +23,7 @@ export const END_IMPACT_LABELS: Record<Impact, string> = {
   0: 'Carried on',
   1: 'Slowed down',
   2: 'Had to stop',
-  3: 'In bed',
+  3: 'Lay down',
 };
 
 // The End flow's own answers (June, 2026-11-29): the short labels above,
@@ -48,5 +48,5 @@ export const IMPACT_SHORT: Record<Impact, string> = {
   0: 'carried on',
   1: 'slowed down',
   2: 'had to stop',
-  3: 'in bed',
+  3: 'lay down',
 };
