@@ -41,6 +41,8 @@ private extension Color {
     static let liddBase = Color(hex: 0x1b1a18)
     static let liddSurface = Color(hex: 0x262421)
     static let liddRaised = Color(hex: 0x302d29)
+    /// `--color-divider` (was `bg-border`) — the hero sparkline's baseline.
+    static let liddDivider = Color(hex: 0x3a3733)
     static let liddPrimary = Color(hex: 0xcdc7bb)
     static let liddSecondary = Color(hex: 0xa39d92)
     static let liddAccent = Color(hex: 0x7fa187)
@@ -268,44 +270,53 @@ private struct SevBox: View {
     }
 }
 
-/// The attack's trajectory: every reading so far, in order.
+/// The attack's trajectory: every reading so far, in order — drawn the way
+/// the Today hero draws it (`HeroSparkline`): an accent line over a hairline
+/// baseline, with a dot marking "now".
 ///
-/// This is the half two numbers cannot say — whether it is climbing or easing
-/// off — and it is most of what someone glancing at a home screen wants to
-/// know. It follows the Logs sparkline's two rules for the same reasons:
+/// **Accent, not the severity ramp** (June, 2026-11-29: "match to what's in
+/// app"). It was the ramp at the attack's peak, so an attack that reached 9
+/// drew a terracotta line on the widget and a sage one in the app for the same
+/// readings. The solid severity number beside it still carries magnitude.
 ///
 /// - **The y-domain is pinned to 0…10.** Fitted to its own range, a run of
 ///   3→4 would draw the identical shape to one of 2→9.
-/// - **The colour is the severity ramp at the attack's peak**, not the accent.
-///
-/// Readings are spaced evenly rather than by their timestamps, matching
-/// `SeveritySparkline`; at this width a true time axis would bunch a cluster
-/// into a single pixel. **No dots** — they were the fifth thing competing for
-/// a 158pt square.
+/// - **Readings are spaced evenly**, not by timestamp, as in the app.
 private struct TrajectoryLine: View {
     let series: [LiddSnapshot.Ongoing.Reading]
-    let peak: Int
     let height: CGFloat
 
     var body: some View {
         GeometryReader { geo in
-            let inset: CGFloat = 3
+            let dot: CGFloat = 8
+            let inset = dot / 2
             let w = geo.size.width - inset * 2
-            let h = geo.size.height - inset * 2
+            // The baseline sits at the bottom; the line keeps clear of it.
+            let h = geo.size.height - inset * 2 - 2
             let points: [CGPoint] = series.enumerated().map { index, reading in
                 let x = series.count == 1 ? w / 2 : w * CGFloat(index) / CGFloat(series.count - 1)
                 let clamped = min(max(reading.severity, 0), 10)
                 return CGPoint(x: inset + x, y: inset + h * (1 - CGFloat(clamped) / 10))
             }
-            Path { path in
-                guard let first = points.first else { return }
-                path.move(to: first)
-                for point in points.dropFirst() { path.addLine(to: point) }
+            ZStack(alignment: .topLeading) {
+                Path { path in
+                    path.move(to: CGPoint(x: 0, y: geo.size.height - 0.75))
+                    path.addLine(to: CGPoint(x: geo.size.width, y: geo.size.height - 0.75))
+                }
+                .stroke(Color.liddDivider, lineWidth: 1.5)
+                Path { path in
+                    guard let first = points.first else { return }
+                    path.move(to: first)
+                    for point in points.dropFirst() { path.addLine(to: point) }
+                }
+                .stroke(Color.liddAccent, style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+                if let last = points.last {
+                    Circle()
+                        .fill(Color.liddAccent)
+                        .frame(width: dot, height: dot)
+                        .position(last)
+                }
             }
-            .stroke(
-                Color.liddSeverity(peak),
-                style: StrokeStyle(lineWidth: 1.75, lineCap: .round, lineJoin: .round)
-            )
         }
         .frame(height: height)
         // Every value it encodes is printed beside it.
@@ -335,7 +346,7 @@ private struct StateBlock: View {
                 Spacer(minLength: 8)
                 if ongoing.series.count > 1 {
                     // Dropped on a single reading, which has no trajectory.
-                    TrajectoryLine(series: ongoing.series, peak: ongoing.severityPeak, height: 26)
+                    TrajectoryLine(series: ongoing.series, height: 28)
                         .padding(.bottom, 6)
                 }
                 HStack(spacing: 7) {

@@ -11,10 +11,11 @@ import { maxSeverity } from '../utils/stats';
 // are answered when they are answered, so the gaps say more about the diary
 // than about the attack.
 //
-// **Accent, not the severity ramp**, which is a deliberate difference from the
-// Logs row and the widget: the hero sits over artwork, and the headline's own
-// detail line already prints the numbers in plain text for the same reason
-// (a tinted figure over illustration reads as part of the picture). The end
+// **Accent, not the severity ramp**, a deliberate difference from the Logs
+// row: the hero sits over artwork, and the headline's own detail line already
+// prints the numbers in plain text for the same reason (a tinted figure over
+// illustration reads as part of the picture). The widget draws this same line
+// in the same accent (2026-11-29), so the two agree for the same attack. The end
 // dot marks "now". Drawn in rem so it scales with the text-size control.
 //
 // Rendered only with two or more readings: one point has no trajectory, and
