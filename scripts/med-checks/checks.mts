@@ -4,9 +4,8 @@
 // no network, no localStorage and no account.
 import assert from 'node:assert/strict';
 import type { Attack, Medication } from '../../src/types/index.ts';
-import { cleanDeleted, withDeleted, withoutDeleted, isDeletedName, doseCountOf, cleanGuides, countingOf, daysTakenOf, formOf, isLogged, parseStrength, resolveDose, sameMedicine, sameMedName, withGuide, strengthNeedsCheck, seedFromDose, editMakesDuplicate, otherVersionsWithOtherType, unitForForm, findDuplicate, usualDoseExceedsMax, sharedTypeForName, sameStrengthText, stampMedId, stampSnapshot, typeOfName } from '../../src/utils/medResolve.ts';
+import { cleanDeleted, withDeleted, withoutDeleted, isDeletedName, doseCountOf, cleanGuides, daysTakenOf, formOf, isLogged, parseStrength, resolveDose, sameMedicine, sameMedName, withGuide, strengthNeedsCheck, seedFromDose, editMakesDuplicate, otherVersionsWithOtherType, unitForForm, findDuplicate, usualDoseExceedsMax, sharedTypeForName, sameStrengthText, stampMedId, stampSnapshot, typeOfName } from '../../src/utils/medResolve.ts';
 import { GUIDELINE, guideFor, guideKeyOf } from '../../src/utils/medGuardrails.ts';
-import { classDaysInWindow } from '../../src/utils/stats.ts';
 import { M3_MARKER_KEY, markM3Done, planM3, runM3 } from '../../src/utils/medMigrations.ts';
 import { deletedForPush, guidesForPush, medicationsUpsertRow, mergeMedicationPrefs, type StoredMedications } from '../../src/utils/medPrefsMerge.ts';
 
@@ -248,7 +247,7 @@ t('guideKeyOf: classes map to themselves, a gepant has none, no class and "other
     ['triptan', 'combination', 'simple', null, 'any', 'any']);
 });
 
-// ── 0b: countingOf, typeOfName, classDaysInWindow ─────────────────────────
+// ── 0b: typeOfName ─────────────────────────────────────────────────────────
 const cl = [
   med('t', 'Trip', '50 mg', { class: 'triptan' }), med('c', 'Combo', '1', { class: 'combination' }),
   med('p', 'Pain', '1', { class: 'simple' }), med('g', 'Gep', '1', { class: 'gepant' }),
@@ -258,30 +257,6 @@ const cl = [
   med('y1', 'GepMix', '10 mg', { class: 'gepant' }), med('y2', 'GepMix', '20 mg', { class: 'gepant' }),
   med('z1', 'GepOnly', '10 mg', { class: 'gepant' }), med('z2', 'GepOnly', '20 mg', { class: 'combination' }),
 ];
-const co = (name: string, dose = '', medId?: string) => countingOf({ name, dose, ...(medId ? { medId } : {}) }, cl);
-t('countingOf: each class counts in its bar and under Any', () => {
-  assert.deepEqual(co('Trip'), { bar: 'triptan', any: true, untyped: false });
-  assert.deepEqual(co('Combo'), { bar: 'combination', any: true, untyped: false });
-  assert.deepEqual(co('Pain'), { bar: 'simple', any: true, untyped: false });
-});
-t('countingOf: untyped, "other" and a dose in no library entry count under Any only', () => {
-  for (const n of ['Unsure', 'Old', 'Typed by hand']) assert.deepEqual(co(n), { bar: null, any: true, untyped: true });
-});
-t('countingOf: a gepant is in no bar and not under Any, and is not "untyped"', () => {
-  assert.deepEqual(co('Gep'), { bar: null, any: false, untyped: false });
-});
-t('countingOf: same-name entries of one class count under it (nothing lost)', () => {
-  assert.deepEqual(co('Dup', '99 mg'), { bar: 'triptan', any: true, untyped: false });
-});
-t('countingOf: same-name entries of different classes → no bar, under Any, never the first entry', () => {
-  assert.deepEqual(co('Mixed', '99 mg'), { bar: null, any: true, untyped: false });
-  assert.deepEqual(co('GepMix', '99 mg'), { bar: null, any: false, untyped: false });   // two gepants: still no Any
-  assert.deepEqual(co('GepOnly', '99 mg'), { bar: null, any: true, untyped: false });   // one candidate is not a gepant
-});
-t('countingOf: a medId picks its entry; an unknown id falls to the name', () => {
-  assert.deepEqual(co('Mixed', '', 'x2'), { bar: 'simple', any: true, untyped: false });
-  assert.deepEqual(co('Trip', '', 'never-synced'), { bar: 'triptan', any: true, untyped: false });
-});
 t('typeOfName: shared class, untyped, absent, and null when same-name entries disagree', () => {
   assert.equal(typeOfName('trip', cl), 'triptan');
   assert.equal(typeOfName('Dup', cl), 'triptan');
@@ -290,25 +265,6 @@ t('typeOfName: shared class, untyped, absent, and null when same-name entries di
   assert.equal(typeOfName('Nobody', cl), undefined);
   assert.equal(typeOfName('Mixed', cl), null);
 });
-t('classDaysInWindow: per dose; Any is a union of days (two untyped drugs on one day = one day)', () => {
-  const NOW = Date.parse('2026-11-10T12:00:00Z');
-  const at = (dayAgo: number, name: string, dose = '', medId?: string) => ({
-    time: new Date(NOW - dayAgo * 86400000).toISOString(), areas: {}, symptoms: [], reliefs: [], note: null, source: 'manual' as const,
-    medication: { name, dose, ...(medId ? { medId } : {}) },
-  });
-  const atk = (...snaps: ReturnType<typeof at>[]): Attack => ({ id: 1, snapshots: snaps, end: null, triggers: [], notificationConfig: { enabled: false, mode: 'adaptive', fixedIntervalMinutes: 60 } } as unknown as Attack);
-  const r = classDaysInWindow([
-    atk(at(1, 'Unsure'), at(1, 'Typed by hand'), at(2, 'Old')),      // 2 untyped days, 3 untyped doses
-    atk(at(3, 'Trip'), at(3, 'Pain')),                               // one day in two bars and Any
-    atk(at(4, 'Mixed', '99 mg')),                                    // ambiguous types: Any only
-    atk(at(5, 'Gep')),                                               // gepant: nothing
-    atk(at(40, 'Trip')),                                             // outside the window
-    atk(at(6, 'a beer')),                                            // retired
-  ], (d) => countingOf(d, cl), 30 * 86400000, NOW);
-  assert.deepEqual([r.triptan, r.combination, r.simple, r.any], [1, 0, 1, 4]);
-  assert.deepEqual(r.untyped, ['Old', 'Typed by hand', 'Unsure']);
-});
-
 
 // ── 0b: M3 (the rule, and how it is run) ──────────────────────────────────
 const lim = (id: string, cls: Medication['class'], limit?: number, extra: Partial<Medication> = {}) =>
@@ -548,14 +504,6 @@ t('isDeletedName: deleted and in no entry only; an entry wins; a typed-in name w
   assert.equal(isDeletedName('Sumatriptan', lib, [DEL('Sumatriptan')]), true);
   assert.equal(isDeletedName('Treo', lib, [DEL('Treo')]), false);
   assert.equal(isDeletedName('Ibuprofen', lib, [DEL('Sumatriptan')]), false);
-});
-t('countingOf: a deleted name counts nowhere; a typed-in name never in the library still counts under Any', () => {
-  const lib = [med('t', 'Treo', '500mg', { class: 'combination' })];
-  assert.deepEqual(countingOf({ name: 'Sumatriptan', dose: '50mg' }, lib, [DEL('Sumatriptan')]), { bar: null, any: false, untyped: false });
-  assert.deepEqual(countingOf({ name: 'Ibuprofen', dose: '400mg' }, lib, [DEL('Sumatriptan')]), { bar: null, any: true, untyped: true });
-  // added again: it has an entry, so it counts under its class
-  const again = [med('s', 'Sumatriptan', '50mg', { class: 'triptan' })];
-  assert.deepEqual(countingOf({ name: 'Sumatriptan', dose: '50mg' }, again, [DEL('Sumatriptan')]), { bar: 'triptan', any: true, untyped: false });
 });
 t('doseCountOf: the doses that belong to this medicine alone', () => {
   const a1 = med('a', 'Treo', '500mg'); const a2 = med('b', 'Treo', '250mg');

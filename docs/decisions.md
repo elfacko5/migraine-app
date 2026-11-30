@@ -2673,3 +2673,5 @@ Sunny's call, from the phone. Live asked no symptoms, reliefs or Felt like (the 
 
 `TodaySummary` lost `guides` and `deleted` with it, since only the warnings read them, and the old `MedRow` is gone (the per-drug rows were its last use).
 
+**The counters went too (same day, Sunny's call after review).** `classDaysInWindow`, `medicationDaysLastWindow`, `countingFor`, `countingOf` and their `ClassDays` / `DoseCounting` types fed only the Today warnings, so nothing on screen read them any more; they and their eight med-checks are removed, and `figures.mts` no longer prints them. Insights counts with `medicationDaysInWindow` / `medicationDaysByMonth`, which stay. If a per-class count is ever needed again, `git show b9baa60^:src/utils/stats.ts` has the last version.
+

@@ -37,11 +37,8 @@ const guides = mig ? mig.planM3(library, {}, false).guides : {};
 const out: string[] = [];
 const show = (title: string, v: unknown) => out.push(`## ${title}\n${typeof v === 'string' ? v : JSON.stringify(v, null, 1)}`);
 
-const classOf = (name: string) => (library.find((m) => String(m.name).toLowerCase() === name.trim().toLowerCase()) as { class?: string } | undefined)?.class;
 show('migraine days / attacks, last 30 days', [stats.migraineDaysInWindow(attacks), stats.attacksInWindow(attacks)]);
 show('guides in force (after M3)', guides);
-show('classDaysInWindow', hasGuides ? stats.classDaysInWindow(attacks, (d: unknown) => resolve.countingOf(d, library)) : stats.classDaysInWindow(attacks, classOf));
-show('medicationDaysLastWindow', stats.medicationDaysLastWindow(attacks));
 for (const w of [7, 30, 90]) show(`medicationDaysInWindow ${w}d`, stats.medicationDaysInWindow(attacks, FIXED - w * 86400000));
 show('medicationDaysByMonth', stats.medicationDaysByMonth(attacks, FIXED));
 show('medicationResponse 30d', stats.medicationResponse(attacks, FIXED - 30 * 86400000));

@@ -506,72 +506,6 @@ export function attacksInWindow(attacks: Attack[], windowMs: number = TODAY_WIND
   }).length;
 }
 
-/** Where one logged dose is counted: which bar (if any), whether it is in the
- *  "Any" count, and whether it is untyped (listed by name). Decided per dose by
- *  `countingOf` in `medResolve.ts`. */
-export interface DoseCounting {
-  bar: 'triptan' | 'combination' | 'simple' | null;
-  any: boolean;
-  untyped: boolean;
-}
-
-export interface ClassDays {
-  triptan: number;
-  combination: number;
-  simple: number;
-  /** Distinct days with a triptan, combination, simple or **untyped** dose
-   *  (not a gepant) — the "Any attack medicine" count. A union of days, never
-   *  a sum of the bars. */
-  any: number;
-  /** Names logged in the window that count under "Any" only because they have
-   *  no type (or no library entry). A gepant is neither counted nor listed. */
-  untyped: string[];
-}
-
-/**
- * Medication days per overuse class in a rolling window ending now — Today's
- * T / C / P bars and the "Any attack medicine" line.
- *
- * **Days per class, never a sum of per-drug days.** Two triptans on one day
- * are one triptan day, because the class threshold is about how often that
- * class is taken, not about which drug. `any` is the same rule across every
- * counted dose, untyped ones included, for ICHD-3's mixed-use line.
- *
- * Filtered on the snapshot's own time like `medicationDaysInWindow`, with
- * retired names skipped. `countingOf` decides, **per dose**, where it counts —
- * passed in rather than imported, since `medResolve` imports from here.
- */
-export function classDaysInWindow(
-  attacks: Attack[],
-  countingOf: (dose: NonNullable<Snapshot['medication']>) => DoseCounting,
-  windowMs: number = TODAY_WINDOW_MS,
-  now: number = Date.now(),
-): ClassDays {
-  const since = now - windowMs;
-  const days = { triptan: new Set<string>(), combination: new Set<string>(), simple: new Set<string>(), any: new Set<string>() };
-  const untyped = new Set<string>();
-  for (const a of attacks) {
-    for (const snap of a.snapshots) {
-      const name = snap.medication?.name?.trim();
-      if (!snap.medication || !name || isRetired(name)) continue;
-      const t = new Date(snap.time).getTime();
-      if (t > now || t < since) continue;
-      const day = localDayKey(new Date(t));
-      const c = countingOf(snap.medication);
-      if (c.bar) days[c.bar].add(day);
-      if (c.any) days.any.add(day);
-      if (c.untyped) untyped.add(name);
-    }
-  }
-  return {
-    triptan: days.triptan.size,
-    combination: days.combination.size,
-    simple: days.simple.size,
-    any: days.any.size,
-    untyped: [...untyped].sort((x, y) => x.localeCompare(y)),
-  };
-}
-
 export interface MedMonth {
   name: string;
   /** Trimmed to the requested month count, oldest first — same shape
@@ -689,14 +623,6 @@ export function medicationDaysInWindow(
   return [...days.entries()]
     .map(([name, set]) => ({ name, days: set.size, doses: doses.get(name) ?? 0 }))
     .sort((a, b) => b.days - a.days || a.name.localeCompare(b.name));
-}
-
-/** `medicationDaysInWindow` over Today's rolling window, reading the clock
- *  here so no component has to. */
-export function medicationDaysLastWindow(
-  attacks: Attack[], windowMs: number = TODAY_WINDOW_MS, now: number = Date.now(),
-): MedWindow[] {
-  return medicationDaysInWindow(attacks, now - windowMs, now);
 }
 
 export interface MedResponse {

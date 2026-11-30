@@ -1,10 +1,10 @@
 import type { Attack, DeletedMedName, MedClass, MedGuides, Medication, Snapshot } from '../types';
 import { isRetired } from './retired';
-import { localDayKey, type DoseCounting } from './stats';
+import { localDayKey } from './stats';
 
 // Reading the medication library, without writing anything. Everything here is
 // a pure function of the library and the diary. Added in 0a of the medication
-// flows; 0b moves the counts onto `resolveDose` / `countingOf`, and the screens
+// flows; 0b moves the counts onto `resolveDose`, and the screens
 // that use `isLogged` / `daysTakenOf` arrive with the flows after it. See
 // docs/plan-medication-flows.md and docs/plan-medication-0b.md.
 
@@ -261,56 +261,11 @@ export function otherVersionsWithOtherType(
   return library.filter((m) => m.id !== original.id && sameMedName(m.name, original.name) && classOfEntry(m) !== want);
 }
 
-// ── What a dose counts under (0b) ──────────────────────────────────────────
+// ── A medicine's class (0b) ────────────────────────────────────────────────
 
 /** A class with the pre-v3 `'other'` read as no class at all. */
 const classOfEntry = (m: Medication): Exclude<MedClass, 'other'> | undefined =>
   m.class === 'other' ? undefined : m.class;
-
-/**
- * Where one logged dose is counted, from the entries `resolveDose` says it
- * could belong to. **Per dose, never "the first entry with that name".**
- *  - no entry at all (a typed-in drug, or a deleted one): **untyped** — counts
- *    under "Any" only;
- *  - every candidate shares one class: that class's bar if it is triptan /
- *    combination / simple, and "Any" unless it is a gepant (no guideline);
- *    "Not sure" or the old `other` is untyped;
- *  - candidates of **different** classes (old same-name pairs): in **no bar**,
- *    and under "Any" when at least one candidate is not a gepant. Nothing is
- *    given to the first entry.
- */
-export function countingOf(
-  dose: { name: string; dose?: string; medId?: string } | null | undefined,
-  library: Medication[],
-  deleted: DeletedMedName[] = [],
-): DoseCounting {
-  const { candidates } = resolveDose(dose, library);
-  // A name that was deleted and is in no entry now counts nowhere: Today's bars
-  // and warnings skip it (June, item 216). Insights' history keeps the doses.
-  if (candidates.length === 0 && dose && isDeletedName(dose.name, library, deleted)) return { bar: null, any: false, untyped: false };
-  if (candidates.length === 0) return { bar: null, any: true, untyped: true };
-  const classes = new Set(candidates.map(classOfEntry));
-  if (classes.size === 1) {
-    const [cls] = [...classes];
-    if (cls === 'triptan' || cls === 'combination' || cls === 'simple') return { bar: cls, any: true, untyped: false };
-    if (cls === 'gepant') return { bar: null, any: false, untyped: false };
-    return { bar: null, any: true, untyped: true };
-  }
-  return { bar: null, any: candidates.some((m) => classOfEntry(m) !== 'gepant'), untyped: false };
-}
-
-/** `countingOf` for one library, remembering answers: a diary logs the same
- *  drug over and over, so each distinct (name, dose, id) is resolved once
- *  instead of rescanning the library for every snapshot. */
-export function countingFor(library: Medication[], deleted: DeletedMedName[] = []) {
-  const cache = new Map<string, DoseCounting>();
-  return (dose: { name: string; dose?: string; medId?: string }): DoseCounting => {
-    const key = `${dose.medId ?? ''}|${norm(dose.name)}|${norm(dose.dose)}`;
-    let c = cache.get(key);
-    if (!c) { c = countingOf(dose, library, deleted); cache.set(key, c); }
-    return c;
-  };
-}
 
 /**
  * The class every library entry named `name` shares, for the per-name rows
