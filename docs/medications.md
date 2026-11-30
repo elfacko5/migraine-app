@@ -23,6 +23,6 @@ Moved out of `CLAUDE.md` on 2026-11-29 so a session reads it only when it touche
 
 - Numbers come from user. Never infer, never block save, never phrase as instruction.
 - `doseUnits` fallback parse deliberately narrow — unrecognised = 1. Don't widen.
-- `guideFor` is the only overuse threshold source: stored guide else ICHD (10 triptan/combination, 15 simple). 70% warning on Today.
+- `guideFor` is the only overuse threshold source: stored guide else ICHD (10 triptan/combination, 15 simple). **No warning on Today since 2026-11-30** (MDR; decisions.md, "Overuse warnings removed from Today"); the guides still feed Insights.
 - Clock read inside the util, not by caller. Wizard last-entry caption computes its own gap (not through `checkDose`).
 - Counts come only from doses logged inside an attack.

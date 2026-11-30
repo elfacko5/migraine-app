@@ -60,4 +60,4 @@ Dark is default. `color-scheme: dark` globally. **Never use `dark:` prefixes.** 
 - Icon: sunglasses (`AttackModeIcon`, 2026-11-25; replaced the arcs). Never a sun, moon, open eye or mask — all taken.
 - Pill z-45 above scrim z-35. Hero is **not `isolate`**.
 - `SunriseIcon` for "Woke up with this migraine" (not emoji — no full-colour glyphs).
-- Reduced Today: drops month tiles and overuse paragraph; keeps warning line and last-dose row.
+- Reduced Today: keeps the hero, the unanswered 2-hour check-in card and the last-dose card; drops the week card, the tiles and HIT-6. No overuse warning in any mode since 2026-11-30.
