@@ -330,10 +330,15 @@ export function TodaySummary({
   }
 }
 
-/** A figure over its one-line label — the v3 number tile. */
+/** A figure over its one-line label — the v3 number tile.
+ *
+ * **Content pinned to the top** (`flex-col justify-start`, 2026-11-30). The
+ * grid stretches both tiles to the taller one's height, and a `<button>`
+ * centres its content vertically, so when one label wrapped to two lines the
+ * other tile's figure sat lower and the two numbers didn't line up. */
 function NumberTile({ value, label, onClick }: { value: number; label: string; onClick?: () => void }) {
   return (
-    <button type="button" onClick={onClick} className={`${TODAY_CARD} block w-full text-left`}>
+    <button type="button" onClick={onClick} className={`${TODAY_CARD} flex w-full flex-col justify-start text-left`}>
       <span className="block text-[2.125rem] font-semibold leading-[1.1] text-text-primary">{value}</span>
       <span className="mt-1 block text-xs text-text-secondary">{label}</span>
     </button>
