@@ -34,7 +34,6 @@ export function HeroSparkline({ attack }: { attack: Attack }) {
       aria-label={`Pain readings so far: ${values.join(', ')}`}
       className="block h-12 w-[12.5rem]"
     >
-      <line x1="0" y1="45" x2="200" y2="45" className="stroke-bg-border" strokeWidth="1.5" />
       <path d={d} fill="none" className="stroke-accent" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
       <circle cx={x(n - 1)} cy={y(values[n - 1])} r="5" className="fill-accent" />
     </svg>

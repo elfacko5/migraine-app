@@ -41,8 +41,6 @@ private extension Color {
     static let liddBase = Color(hex: 0x1b1a18)
     static let liddSurface = Color(hex: 0x262421)
     static let liddRaised = Color(hex: 0x302d29)
-    /// `--color-divider` (was `bg-border`) — the hero sparkline's baseline.
-    static let liddDivider = Color(hex: 0x3a3733)
     static let liddPrimary = Color(hex: 0xcdc7bb)
     static let liddSecondary = Color(hex: 0xa39d92)
     static let liddAccent = Color(hex: 0x7fa187)
@@ -271,8 +269,8 @@ private struct SevBox: View {
 }
 
 /// The attack's trajectory: every reading so far, in order — drawn the way
-/// the Today hero draws it (`HeroSparkline`): an accent line over a hairline
-/// baseline, with a dot marking "now".
+/// the Today hero draws it (`HeroSparkline`): an accent line with a dot
+/// marking "now", and no baseline under it.
 ///
 /// **Accent, not the severity ramp** (June, 2026-11-29: "match to what's in
 /// app"). It was the ramp at the attack's peak, so an attack that reached 9
@@ -291,19 +289,13 @@ private struct TrajectoryLine: View {
             let dot: CGFloat = 8
             let inset = dot / 2
             let w = geo.size.width - inset * 2
-            // The baseline sits at the bottom; the line keeps clear of it.
-            let h = geo.size.height - inset * 2 - 2
+            let h = geo.size.height - inset * 2
             let points: [CGPoint] = series.enumerated().map { index, reading in
                 let x = series.count == 1 ? w / 2 : w * CGFloat(index) / CGFloat(series.count - 1)
                 let clamped = min(max(reading.severity, 0), 10)
                 return CGPoint(x: inset + x, y: inset + h * (1 - CGFloat(clamped) / 10))
             }
             ZStack(alignment: .topLeading) {
-                Path { path in
-                    path.move(to: CGPoint(x: 0, y: geo.size.height - 0.75))
-                    path.addLine(to: CGPoint(x: geo.size.width, y: geo.size.height - 0.75))
-                }
-                .stroke(Color.liddDivider, lineWidth: 1.5)
                 Path { path in
                     guard let first = points.first else { return }
                     path.move(to: first)
