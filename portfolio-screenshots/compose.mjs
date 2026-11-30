@@ -39,4 +39,8 @@ await page.goto('file://' + HERE + 'record-not-verdict.html');
 await page.waitForTimeout(800);
 await page.locator('.wrap').screenshot({ path: HERE + 'shots/record-not-verdict.png' });
 console.log('saved record-not-verdict');
+await page.goto('file://' + HERE + 'modes.html');
+await page.waitForTimeout(800);
+await page.locator('.wrap').screenshot({ path: HERE + 'shots/three-modes.png' });
+console.log('saved three-modes');
 await browser.close();

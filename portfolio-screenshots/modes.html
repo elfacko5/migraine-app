@@ -1,0 +1,64 @@
+<!doctype html>
+<!--
+  Case study board: one screen (Today) in light, dark and attack mode, as the
+  app looks now. Phones are shots/modes-*.png, captured from the fictional
+  seed (seed.mjs). Updated version of the earlier "One screen, three modes"
+  board, which showed the v4 artboards. Rendered by compose.mjs.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<style>
+@font-face { font-family: Lexend; src: url('../src/assets/fonts/Lexend-Variable.woff2') format('woff2'); font-weight: 100 900; }
+:root { --page: #ece7df; --text: #2b2925; --muted: #5f5a52; --frame: #1d1c1a; --chip: #2e3a32; --accent: #7fa187; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); font-family: Lexend, sans-serif; color: var(--text); }
+.wrap { width: max-content; padding: 56px 72px 64px; }
+.eyebrow { margin: 0 0 10px; font-size: 14px; font-weight: 500; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+h1 { margin: 0 0 48px; font-size: 34px; font-weight: 500; }
+.row { display: grid; grid-template-columns: 360px 150px 360px 150px 360px; align-items: start; }
+.col { width: 360px; }
+.phone { width: 360px; padding: 10px; border-radius: 52px; background: var(--frame); }
+.phone img { display: block; width: 100%; border-radius: 42px; }
+h2 { margin: 30px 0 10px; font-size: 22px; font-weight: 500; }
+.col p { margin: 0; font-size: 17px; line-height: 1.6; color: var(--muted); }
+.gap { height: 100%; }
+.switch { display: flex; flex-direction: column; align-items: center; gap: 10px; padding-top: 330px; text-align: center; font-size: 15px; line-height: 1.35; color: var(--muted); }
+.dot { width: 56px; height: 56px; border-radius: 50%; background: var(--chip); display: grid; place-items: center; }
+.dot svg { width: 30px; height: 30px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <p class="eyebrow">One screen, three modes</p>
+  <h1>Light, dark, and attack mode</h1>
+  <div class="row">
+    <div class="col">
+      <div class="phone"><img src="shots/modes-light.png" alt="Today in light mode"></div>
+      <h2>Light</h2>
+      <p>Everyday check-ins in daylight. The illustration has its own light colours, so the sun stays warm on a pale page.</p>
+    </div>
+    <div class="gap"></div>
+    <div class="col">
+      <div class="phone"><img src="shots/modes-dark.png" alt="Today in dark mode"></div>
+      <h2>Dark</h2>
+      <p>The default. The same screen at low glare, with the same structure and actions.</p>
+    </div>
+    <div class="switch">
+      <div class="dot">
+        <!-- the app's sunglasses mark, as on the Attack mode pill -->
+        <svg viewBox="0 0 24 24" fill="none" stroke="#a8c4ae" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M2 8.5h20"/><path d="M3 8.5h7.5V12a3.75 3.75 0 0 1-7.5 0z"/><path d="M13.5 8.5H21V12a3.75 3.75 0 0 1-7.5 0z"/>
+        </svg>
+      </div>
+      you switch it on,<br>or it comes on<br>when you log
+    </div>
+    <div class="col">
+      <div class="phone"><img src="shots/modes-attack.png" alt="Today in attack mode during an ongoing attack"></div>
+      <h2>Attack mode</h2>
+      <p>Darker and warmer, with larger text and no animation. Today shows only the attack: how long, the pain now, and when medication was last taken. A strip on the tab bar says it’s on and turns it off from any tab.</p>
+    </div>
+  </div>
+</div>
+</body>
+</html>
