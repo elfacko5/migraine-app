@@ -141,8 +141,9 @@ function MedRow({ name, icon, figure, detail, warning = false }: {
 //     worth the screen. Its second paragraph, three lines about ICHD
 //     thresholds sustained over three months, is exactly the reading this
 //     mode exists to avoid; the count and the drug name carry the point.
-//   - **The last dose stays as-is.** One line, and it's the question people
-//     actually open the app mid-attack to answer.
+//   - **The last dose stays**, as the same card light and dark show
+//     (2026-11-30). It's the question people actually open the app
+//     mid-attack to answer.
 export function TodaySummary({
   attacks, ongoing, medications = [], guides = {}, deleted = [], attackMode = false, onOpenInsights,
 }: Props) {
@@ -186,14 +187,11 @@ export function TodaySummary({
             warning
           />
         ))}
-        {lastDose?.medication && (
-          <MedRow
-            name={lastDose.medication.name}
-            icon={<MedIcon name={lastDose.medication.name} dose={lastDose.medication.dose} className="h-4 w-4" />}
-            figure={unitsLabel(doseUnits(lastDose.medication), lastLibrary)}
-            detail={lastDoseDetail(false)}
-          />
-        )}
+        {/* The same dose card as light and dark (2026-11-30): the older
+            `MedRow` here made one dose look like two different things
+            depending on the mode. No warning inside it; the rows above
+            carry attack mode's warnings. */}
+        {doseCard()}
       </div>
     );
   }
@@ -249,33 +247,10 @@ export function TodaySummary({
 
   const migraineDays = migraineDaysInWindow(attacks);
   const attackCount = attacksInWindow(attacks);
-  const lastLetter = classLetter(lastClass);
 
   return (
     <div className="space-y-3.5">
-      {lastDose?.medication && (
-        // The ongoing dose card. Same data as the old last-dose row: what was
-        // taken, when, the 24-hour position against the user's own limit and,
-        // when a minimum gap was entered, when that gap ends — a statement of
-        // the user's own number, never an instruction.
-        <div className={TODAY_CARD}>
-          <div className="flex items-center gap-3">
-            <ClassBadge large>
-              {lastLetter ?? <MedIcon name={lastDose.medication.name} dose={lastDose.medication.dose} className="h-4 w-4" />}
-            </ClassBadge>
-            <div className="min-w-0">
-              <p className="text-base font-semibold text-text-primary">{lastDose.medication.name}</p>
-              <div className="text-xs text-text-secondary">{lastDoseDetail(true)}</div>
-            </div>
-          </div>
-          {lastWarning && (
-            <p className="mt-3 flex items-start gap-2 border-t border-bg-border pt-3 text-[0.9375rem] font-semibold text-text-primary">
-              <WarningIcon className="mt-0.5 h-5 w-5 shrink-0 text-severity-mid" />
-              {lastWarning.count}
-            </p>
-          )}
-        </div>
-      )}
+      {doseCard(lastWarning)}
 
       {banners.map((w) => (
         // v4 (B, "clean batch"): `warning-surface` with an amber icon and
@@ -304,11 +279,38 @@ export function TodaySummary({
     </div>
   );
 
-  // Shared by both modes: the 24-hour position and when it was taken, then
-  // the next-dose line when a minimum gap was entered and hasn't elapsed.
-  // `withUnits` leads with the amount for the v3 card, whose name line carries
-  // only the name; attack mode's row already shows it beside the name.
-  function lastDoseDetail(withUnits: boolean) {
+  // The ongoing dose card, in every mode. Same data as the old last-dose
+  // row: what was taken, when, the 24-hour position against the user's own
+  // limit and, when a minimum gap was entered, when that gap ends — a
+  // statement of the user's own number, never an instruction.
+  function doseCard(warning?: Warning) {
+    if (!lastDose?.medication) return null;
+    const letter = classLetter(lastLibrary?.class);
+    return (
+      <div className={TODAY_CARD}>
+        <div className="flex items-center gap-3">
+          <ClassBadge large>
+            {letter ?? <MedIcon name={lastDose.medication.name} dose={lastDose.medication.dose} className="h-4 w-4" />}
+          </ClassBadge>
+          <div className="min-w-0">
+            <p className="text-base font-semibold text-text-primary">{lastDose.medication.name}</p>
+            <div className="text-xs text-text-secondary">{lastDoseDetail()}</div>
+          </div>
+        </div>
+        {warning && (
+          <p className="mt-3 flex items-start gap-2 border-t border-bg-border pt-3 text-[0.9375rem] font-semibold text-text-primary">
+            <WarningIcon className="mt-0.5 h-5 w-5 shrink-0 text-severity-mid" />
+            {warning.count}
+          </p>
+        )}
+      </div>
+    );
+  }
+
+  // The dose card's detail: the amount, when it was taken and the 24-hour
+  // position, then the next-dose line when a minimum gap was entered and
+  // hasn't elapsed.
+  function lastDoseDetail() {
     if (!lastDose?.medication) return null;
     const units = doseUnits(lastDose.medication);
     return (
@@ -317,7 +319,7 @@ export function TodaySummary({
             what makes it a statement about a dose that was taken. */}
         <p>
           {[
-            withUnits ? unitsLabel(units, lastLibrary) : null,
+            unitsLabel(units, lastLibrary),
             `${takenIn24h > units ? 'last taken' : 'taken'} ${formatTime(lastDose.time)}`,
             lastLibrary?.maxPerDay ? `${takenIn24h} of ${lastLibrary.maxPerDay} in the last 24h` : null,
           ].filter(Boolean).join(' · ')}
