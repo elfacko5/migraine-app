@@ -750,11 +750,12 @@ export default function App() {
                 joins it except the check-in, which bears on the next hour. */}
             {!attackMode && <WeekCard attacks={attacks} />}
 
-            {/* The two-hour check-in after a dose, ongoing attacks only. Kept
-                in attack mode — it bears on the next hour. Tapping it opens
-                the ordinary Add update flow for this attack. */}
+            {/* The two-hour check-in after a dose, ongoing attacks only. The
+                card is kept in attack mode — it bears on the next hour — but
+                its answered line ("At 2 hours: pain 5") is not. Tapping the
+                card opens the ordinary Add update flow for this attack. */}
             {ongoingAttack && (
-              <CheckInCard attack={ongoingAttack} onOpen={() => setUpdateAttackId(ongoingAttack.id)} />
+              <CheckInCard attack={ongoingAttack} hideAnswered={attackMode} onOpen={() => setUpdateAttackId(ongoingAttack.id)} />
             )}
 
             {/* Below the hero card: the month's two figures, and — only when

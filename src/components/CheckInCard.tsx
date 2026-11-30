@@ -19,14 +19,17 @@ import { CircleCheckIcon, ClockIcon } from './icons';
 // **A tint, never the solid accent.** Solid accent means *press this* and is
 // the FAB's alone on Today; the selected-state tint plus a 2px accent ring
 // marks this as the card that wants attention without becoming a second FAB.
-// Shown in attack mode too: it bears on the next hour.
-export function CheckInCard({ attack, onOpen }: { attack: Attack; onOpen: () => void }) {
+// The unanswered card shows in attack mode too: it bears on the next hour.
+// **The answered line does not** (2026-11-30, Sunny): once it's answered it is
+// a past fact, and attack mode keeps only what the next hour needs.
+export function CheckInCard({ attack, onOpen, hideAnswered = false }: { attack: Attack; onOpen: () => void; hideAnswered?: boolean }) {
   // The window opens and closes on the clock, not on any state change.
   useNowTick(60_000);
   const checkIn = doseCheckIn(attack);
   if (!checkIn) return null;
 
   if (checkIn.state === 'answered') {
+    if (hideAnswered) return null;
     // Kept while the attack runs, as a plain fact rather than a card: it is
     // the answer to a question already asked, and nothing to press.
     return (
