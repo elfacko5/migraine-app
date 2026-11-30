@@ -34,13 +34,16 @@ interface Props {
  */
 export function Hit6Prompt({ onStart, onDismiss, first }: Props) {
   return (
+    // Built like `WeekCard`, the card above it (2026-11-30): a 19px semibold
+    // title, then the helper line. At 16px regular the question read as body
+    // copy, so this was the one Today card without a heading.
     <div className={TODAY_CARD}>
-      <p className="text-sm text-text-primary">
+      <h2 className="text-[1.1875rem] font-semibold text-text-primary">
         {first
           ? 'How much are headaches affecting your life?'
           : 'Time to check in on how headaches are affecting your life'}
-      </p>
-      <p className="mt-1 text-xs text-text-secondary">
+      </h2>
+      <p className="mt-1.5 text-xs text-text-secondary">
         {first
           ? 'Six short questions about the last four weeks. Your diary counts the days; this asks what they cost you.'
           : 'Six short questions about the last four weeks — it\'s been a month since the last one.'}
@@ -49,7 +52,7 @@ export function Hit6Prompt({ onStart, onDismiss, first }: Props) {
           shape as the hero card's pair directly above this one. A card action
           is not a footer action: full-width `flex-1` buttons here made two
           cards a few pixels apart look like different systems. */}
-      <div className="mt-3 flex flex-wrap items-center gap-2">
+      <div className="mt-4 flex flex-wrap items-center gap-2">
         <button type="button" onClick={onStart} className="btn-primary btn-compact">
           Answer now
         </button>
