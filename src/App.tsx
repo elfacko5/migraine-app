@@ -721,8 +721,8 @@ export default function App() {
         >
         {/* ── Today tab ───────────────────────────── */}
         {/* Order, top to bottom: hero → week card → two-hour check-in → the
-            ongoing dose → overuse warnings → the two tiles → the medication
-            card → HIT-6. Roughly "what bears on the next hour" first and
+            ongoing dose → the two tiles → HIT-6. No overuse warnings on Today
+            (2026-11-30, the MDR line). Roughly "what bears on the next hour" first and
             "what can wait" last. In attack mode only the hero, check-in and
             dose survive. 14px between blocks, to the v3 spec — the other
             tabs keep 16. The impact question (2026-11-22's `ImpactPrompt`)
@@ -758,8 +758,8 @@ export default function App() {
               <CheckInCard attack={ongoingAttack} hideAnswered={attackMode} onOpen={() => setUpdateAttackId(ongoingAttack.id)} />
             )}
 
-            {/* Below the hero card: the month's two figures, and — only when
-                they apply — an overuse warning and the last dose taken.
+            {/* Below the hero card: the last dose taken during an attack, and
+                the month's two figures. No overuse warnings (2026-11-30).
                 Ranked above the HIT-6 prompt (2026-09-25, Sunny's call): the
                 last dose is the "next hour" question Today exists to answer,
                 where HIT-6 is a four-week retrospective that's never urgent —
@@ -769,8 +769,6 @@ export default function App() {
                 attacks={attacks}
                 ongoing={ongoingAttack}
                 medications={medications}
-                guides={guides}
-                deleted={deleted}
                 attackMode={attackMode}
                 onOpenInsights={() => setTab('stats')}
               />

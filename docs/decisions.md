@@ -2662,3 +2662,14 @@ Sunny's call, from the phone. Live asked no symptoms, reliefs or Felt like (the 
 - **Live now asks before discarding.** Once an area is rated, its × opens the same Save / Discard sheet Update and Past use. Before, it closed without asking. Escape on a hardware keyboard still closes the sheet without asking, the limitation `DiscardDraftDialog.tsx` already records for Update and Past. A second Save tap is ignored (`submittedRef`), since the save waits on the permission prompt before the sheet closes.
 - Past and End are unchanged. Neither is filled in mid-attack, so they keep asking inline.
 - **Revised 2026-11-29 (June, from the phone).** The offer's buttons read **"Yes, a few more"** / **"No, save now"**, so each one answers the question; they stack when both won't fit on one row. "A few more" no longer opens one screen: the three questions get **a page each**, "What does it feel like?" → "Any other symptoms?" → "What have you tried?", with Save on the last. On one page the three chip groups read as a wall, and someone who chose to answer more doesn't mind two extra Next taps. Update skips the Felt like page where it used to hide the section (an ended attack past Detail's answers window). Update also skips "Did it help?" when every dose is still too soon to tell. A dose under 2 h old can't become askable inside the sheet, so the step had nothing to do.
+
+## Overuse warnings removed from Today (2026-11-30)
+
+**Sunny's call: no overuse warning on Today, in any mode.** That covers the amber banner ("7 of 10 acute medication days in the last 30 days. Frequent use can sometimes lead to more headaches. Maybe worth a chat with your doctor."), the count that rode inside the dose card, and attack mode's per-drug rows. The 2026-11-25 review (light-mode pass, section 2.3) listed overuse warnings first among the things that likely cross the MDR line: counting one person's medication days against ICHD-3 limits, warning at 70%, and naming what frequent use can lead to is software interpreting their data for a treatment decision, not a diary displaying it. Hiding it only mid-attack was the other option offered and was not taken: if it crosses the line, it crosses it whenever it shows.
+
+**Still in the app, not decided here:**
+- **The dose card's 24-hour count and next-dose line** ("2 of 3 in the last 24h", "Next dose from 14:20, by the gap you entered"), which the same review also flagged as dosing support.
+- **The guideline counts elsewhere:** Insights' medication section (days per medicine against the guideline for its type) and the Guides page in Settings ("Guideline days a month before overuse can start"). Not touched by this change.
+
+`TodaySummary` lost `guides` and `deleted` with it, since only the warnings read them, and the old `MedRow` is gone (the per-drug rows were its last use).
+
