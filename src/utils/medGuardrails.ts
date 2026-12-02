@@ -116,6 +116,8 @@ export interface DoseCheck {
  * taken, the diary has to be able to say four. A tracker that refuses the
  * truth stops being a record.
  */
+// No screen reads this since 2026-12-02: the log flow shows a plain 24-hour
+// count and no limit warnings (dosing help). Kept for scripts/med-checks.
 export function checkDose(
   med: Medication | null | undefined,
   attacks: Attack[],

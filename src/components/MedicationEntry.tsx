@@ -12,7 +12,7 @@ import { FOLLOW_UP_TARGET_MS } from '../utils/stats';
 import { ClassBadge } from './ClassBadge';
 import { classLetter } from '../utils/medClasses';
 import {
-  checkDose, findMedication, DEFAULT_UNIT, unitsLabel,
+  findMedication, unitsInWindow, DEFAULT_UNIT, unitsLabel,
 } from '../utils/medGuardrails';
 
 export type { DoseEntry, SelectedMedication } from '../utils/doseEntries';
@@ -376,7 +376,7 @@ function MedicineCard({ selected, library, attacks, options, startMs, endMs, now
           onFollowUp={(v) => onFollowUp(d.key, v)}
         />
       ))}
-      <DoseLimitNote library={library} attacks={attacks} name={selected.name} doses={selected.doses} startMs={startMs} endMs={endMs} nowMs={nowMs} />
+      <DoseCountNote library={library} attacks={attacks} name={selected.name} doses={selected.doses} startMs={startMs} endMs={endMs} nowMs={nowMs} />
       <div className="flex min-h-row items-center px-4">
         <button type="button" onClick={onAddDose} className="tap-44-y min-h-0 py-1.5 text-sm font-medium text-accent-light transition-colors hover:text-accent">
           + Add another dose
@@ -559,23 +559,18 @@ function FollowUpRow({ atMs, value, start, onChange }: {
 }
 
 /**
- * The running-position note and limit warnings — same copy and rule as
- * `MedicationInput`'s. Never blocks a save; states the user's own number
- * and stops.
+ * The 24-hour count, plainly: how much of this medicine, this entry
+ * included. **No limit and no warnings (2026-12-02, Sunny's call).** "2 of 3",
+ * "That would put you past the 3 in 24 hours you entered" and "You entered a
+ * 4-hour gap" checked the person's dosing against their limits at the moment
+ * of taking a dose, which is dosing help (Apple 1.4.2, medical device rules).
+ * The limits stay in the library as the person's own notes; nothing here
+ * reads them. Shown for any medicine in the library (it names the unit).
  *
- * **Per-intake is checked per dose entry, not against the sum.** Two
- * separate 1-tablet doses are two intakes, not one intake of two — summing
- * them before comparing to `maxPerIntake` would call a dose "too much in
- * one go" that was never taken in one go. The daily total and the 24h
- * count are legitimately a sum, since `maxPerDay` is about the whole day.
- *
- * **The minimum gap is checked two ways**: `checkDose`'s own `tooSoon`
- * against history, and — new here — between these dose entries themselves.
- * Two doses entered 30 minutes apart in this same step are exactly as
- * "too soon" as one against a logged dose; checking only against history
- * missed that entirely.
+ * The 24 hours up to the latest of these doses, these included — not "the
+ * last 24h" from now, which on a past attack is a different window.
  */
-function DoseLimitNote({ library, attacks, name, doses, startMs, endMs, nowMs }: {
+function DoseCountNote({ library, attacks, name, doses, startMs, endMs, nowMs }: {
   library: Medication | null;
   attacks: Attack[];
   name: string;
@@ -584,81 +579,18 @@ function DoseLimitNote({ library, attacks, name, doses, startMs, endMs, nowMs }:
   endMs: number | null;
   nowMs: number;
 }) {
-  const hasLimits = !!library && (!!library.maxPerIntake || !!library.maxPerDay || !!library.minHoursBetween);
-  if (!hasLimits || !library) return null;
-
-  const resolved = doses
-    .map((d) => ({ ms: doseEntryMs(d, startMs, endMs, nowMs), amount: d.amount }))
-    .sort((a, b) => a.ms - b.ms);
-  const latestMs = resolved[resolved.length - 1].ms;
-  // The daily total and the 24h count are about the aggregate, so a single
-  // check at the latest time with the summed units is right for those —
-  // summing only the entries inside that 24 h. On a past attack longer than a
-  // day, a dose entered 30 h before the latest isn't "in 24 hours".
-  const inWindow = resolved.filter((d) => d.ms > latestMs - 24 * 60 * 60 * 1000);
-  const totalUnits = inWindow.reduce((sum, d) => sum + d.amount, 0);
-  const check = checkDose(library, attacks, name, totalUnits, new Date(latestMs).toISOString());
-
-  // Grouped by exact resolved time first: two entries deliberately left at
-  // the same moment (both "When it started", or the same picked time) are
-  // one intake, not two, and summing *those* against maxPerIntake is right
-  // — it's only entries at genuinely different times that are separate
-  // intakes and must be checked individually, never summed together.
-  const intakeGroups = new Map<number, number>();
-  for (const d of resolved) intakeGroups.set(d.ms, (intakeGroups.get(d.ms) ?? 0) + d.amount);
-  const exceedsIntake = !!library.maxPerIntake
-    && [...intakeGroups.values()].some((amount) => amount > library.maxPerIntake!);
-
-  // The minimum gap is checked two ways, and *every* entry needs both:
-  // each entry against already-logged history (checkDose's own tooSoon,
-  // called per entry rather than once at the latest — a dose at 10:30 can
-  // be too soon after a logged 10:00 dose even when a later entry at 16:00
-  // isn't), and each entry against its immediate predecessor in this same
-  // step. A zero gap between two entries is excluded — "Add another dose"
-  // starts both at the same default time, and that's an unset time nobody
-  // has differentiated yet, not a real zero-hour gap to warn about.
-  let tooSoon = resolved.some(
-    (d) => checkDose(library, attacks, name, d.amount, new Date(d.ms).toISOString()).tooSoon,
-  );
-  if (library.minHoursBetween && resolved.length > 1) {
-    const minMs = library.minHoursBetween * 60 * 60 * 1000;
-    for (let i = 1; i < resolved.length; i++) {
-      const gap = resolved[i].ms - resolved[i - 1].ms;
-      if (gap > 0 && gap < minMs) tooSoon = true;
-    }
-  }
-
+  if (!library) return null;
+  const times = doses.map((d) => ({ ms: doseEntryMs(d, startMs, endMs, nowMs), amount: d.amount }));
+  const latestMs = Math.max(...times.map((d) => d.ms));
+  const inWindow = times.filter((d) => d.ms > latestMs - 24 * 60 * 60 * 1000);
+  const total = unitsInWindow(attacks, name, latestMs) + inWindow.reduce((sum, d) => sum + d.amount, 0);
+  // Bare "1 in the last 24h" under a dose of 1 read as a mistake (June,
+  // 2026-11-25), so the line names the unit and says it counts this one.
   return (
-    <div className="space-y-1 px-4 py-3">
-      {/* The 24 hours up to this dose, this dose included — not "the last
-          24h" from now, which on a past attack is a different window. Bare
-          "1 in the last 24h" under a dose of 1 read as a mistake (June,
-          2026-11-25), so the line names the unit and says it counts this one. */}
+    <div className="px-4 py-3">
       <p className="text-xs text-text-secondary">
-        {library.maxPerDay
-          ? `${check.unitsInWindow + totalUnits} of ${unitsLabel(library.maxPerDay, library)} in 24 hours, counting ${inWindow.length > 1 ? 'these' : 'this one'}`
-          : `${unitsLabel(check.unitsInWindow + totalUnits, library)} in 24 hours, counting ${inWindow.length > 1 ? 'these' : 'this one'}`}
+        {`${unitsLabel(total, library)} in 24 hours, counting ${inWindow.length > 1 ? 'these' : 'this one'}`}
       </p>
-      {exceedsIntake && library.maxPerIntake && (
-        <p className="text-xs text-severity-mid">
-          You entered a limit of {unitsLabel(library.maxPerIntake, library)} in one go.
-        </p>
-      )}
-      {check.exceedsDaily && library.maxPerDay && (
-        <p className="text-xs text-severity-mid">
-          That would put you past the {unitsLabel(library.maxPerDay, library)} in 24 hours you entered.
-        </p>
-      )}
-      {tooSoon && library.minHoursBetween && (
-        <p className="text-xs text-severity-mid">
-          You entered a {library.minHoursBetween}-hour gap between doses.
-        </p>
-      )}
-      {(exceedsIntake || check.exceedsDaily || tooSoon) && (
-        <p className="text-xs text-text-secondary">
-          That's the limit you entered — worth checking it against your label or what your doctor told you.
-        </p>
-      )}
     </div>
   );
 }
