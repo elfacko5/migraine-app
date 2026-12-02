@@ -301,7 +301,9 @@ export default function App() {
     // — so check on mount *and* on every foreground, not just once.
     let polling = false;
     const drainPending = async () => {
-      if (voiceHandledRef.current || polling) return;
+      // Not while the diary file can't be read: the store reloads the page as
+      // soon as it can, which would throw away a draft taken off the queue.
+      if (voiceHandledRef.current || polling || isStoreLocked()) return;
       polling = true;
       try {
         // Waits rather than reads once — the intent's write may not be visible

@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import type { Attack, Medication } from '../types';
 import { buildWidgetSnapshot, publishWidgetSnapshot } from '../utils/widgetSnapshot';
+import { isStoreLocked } from '../lib/store';
 
 /**
  * Keeps the home-screen widget's copy of the diary current.
@@ -29,6 +30,8 @@ export function useWidgetSnapshot(attacks: Attack[], medications: Medication[]):
 
   useEffect(() => {
     const publish = () => {
+      // A locked store holds a stand-in diary; the widget keeps what it had.
+      if (isStoreLocked()) return;
       const snapshot = buildWidgetSnapshot(attacks, medications);
       // Everything except the build time: that changes on every call, so
       // comparing the whole payload would make the dedupe a no-op.

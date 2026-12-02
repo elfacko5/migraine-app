@@ -96,7 +96,7 @@ export const store = {
   },
 };
 
-type ReadResult = { kind: 'ok'; file: DiaryFile } | { kind: 'missing' } | { kind: 'unreadable' };
+type ReadResult = { kind: 'ok'; file: DiaryFile } | { kind: 'missing' } | { kind: 'unreadable' } | { kind: 'damaged' };
 
 /** 'unknown' when the checks themselves fail: the caller then decides
  *  with the "file was made" marker, never by guessing "missing". */
@@ -118,13 +118,34 @@ async function readDiary(path: string, made: boolean): Promise<ReadResult> {
   const there = await exists(path);
   if (there === false || (there === 'unknown' && !made)) return { kind: 'missing' };
   if (there === 'unknown') return { kind: 'unreadable' };
+  let text: string;
   try {
     const { data } = await Filesystem.readFile({ path, directory: DIR, encoding: Encoding.UTF8 });
-    const parsed = JSON.parse(typeof data === 'string' ? data : await data.text()) as DiaryFile;
-    if (!parsed || typeof parsed !== 'object' || typeof parsed.data !== 'object' || parsed.data === null) return { kind: 'unreadable' };
+    text = typeof data === 'string' ? data : await data.text();
+  } catch {
+    return { kind: 'unreadable' }; // locked, or an I/O error: try again later
+  }
+  // Read fine but isn't a diary: damaged, and retrying won't change that
+  // (review of ae2c13e). `initStore` moves it aside rather than locking.
+  try {
+    const parsed = JSON.parse(text) as DiaryFile;
+    if (!parsed || typeof parsed !== 'object' || typeof parsed.data !== 'object' || parsed.data === null) return { kind: 'damaged' };
     return { kind: 'ok', file: parsed };
   } catch {
-    return { kind: 'unreadable' };
+    return { kind: 'damaged' };
+  }
+}
+
+/** Keeps a damaged file, under a new name, instead of deleting or writing
+ *  over it: whatever is in it can still be recovered by hand. */
+async function moveAside(path: string): Promise<boolean> {
+  const to = `${FOLDER}/diary.damaged-${Date.now()}.json`;
+  try {
+    await Filesystem.rename({ from: path, to, directory: DIR, toDirectory: DIR });
+    console.error(`A damaged diary file was moved to ${to}.`);
+    return true;
+  } catch {
+    return false;
   }
 }
 
@@ -219,8 +240,13 @@ export async function flushStore(): Promise<void> {
 export async function initStore(): Promise<void> {
   if (!native) return;
   const made = await fileWasMade();
-  const main = await readDiary(MAIN, made);
-  const next = await readDiary(NEXT, made);
+  let main = await readDiary(MAIN, made);
+  let next = await readDiary(NEXT, made);
+  // A damaged file goes aside, and then counts as missing. If it can't be
+  // moved, it counts as unreadable, so nothing is written over it.
+  let movedAside = false;
+  if (main.kind === 'damaged') { const ok = await moveAside(MAIN); movedAside ||= ok; main = ok ? { kind: 'missing' } : { kind: 'unreadable' }; }
+  if (next.kind === 'damaged') { const ok = await moveAside(NEXT); movedAside ||= ok; next = ok ? { kind: 'missing' } : { kind: 'unreadable' }; }
   const mirror = mirrorHdKeys();
   const mirrorAt = mirrorRev();
 
@@ -238,7 +264,9 @@ export async function initStore(): Promise<void> {
   const unreadable = !file && (main.kind === 'unreadable' || next.kind === 'unreadable');
   // Both missing although the file was made once: copy the mirror back only
   // if it holds something. An empty one stays in memory and writes nothing.
-  const lostWithEmptyMirror = !file && !unreadable && mirror.size === 0 && made;
+  // (Not after moving a damaged file aside: that file is kept, so a fresh
+  // one can't overwrite anything.)
+  const lostWithEmptyMirror = !file && !unreadable && !movedAside && mirror.size === 0 && made;
 
   if (unreadable || lostWithEmptyMirror) {
     // There is (or was) a diary file we can't read now. Don't touch it.
