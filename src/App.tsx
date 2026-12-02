@@ -157,7 +157,7 @@ export default function App() {
 
   // Mirrors what the home-screen widget shows out to the App Group. Watches
   // the data rather than the writers, so no future save path can forget it.
-  useWidgetSnapshot(attacks, medications);
+  useWidgetSnapshot(attacks);
 
   // The shell's nested scroll container — watched by the Insights header to
   // collapse its title. Nothing else may scroll at page level.

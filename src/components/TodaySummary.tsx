@@ -7,7 +7,7 @@ import { TODAY_CARD } from '../utils/todayCard';
 import { MedIcon } from './drawnIcons';
 import { ClassBadge } from './ClassBadge';
 import {
-  checkDose, doseUnits, findMedication, lastDoseSnapshot, unitsInWindow, unitsLabel,
+  doseUnits, findMedication, lastDoseSnapshot, unitsInWindow, unitsLabel,
 } from '../utils/medGuardrails';
 
 // What belongs under the hero on Today: the last dose during an attack, and
@@ -56,9 +56,6 @@ export function TodaySummary({
   const lastName = lastDose?.medication?.name ?? '';
   const lastLibrary = findMedication(medications, lastName);
   const takenIn24h = lastDose ? unitsInWindow(attacks, lastName) : 0;
-  // Asked with zero further units, so this reports where the *last* dose left
-  // things rather than pre-judging a dose nobody has said they're taking.
-  const position = lastDose ? checkDose(lastLibrary, attacks, lastName, 0) : null;
 
   if (attackMode) return doseCard();
 
@@ -85,10 +82,11 @@ export function TodaySummary({
     </div>
   );
 
-  // The ongoing dose card, in every mode. Same data as the old last-dose
-  // row: what was taken, when, the 24-hour position against the user's own
-  // limit and, when a minimum gap was entered, when that gap ends — a
-  // statement of the user's own number, never an instruction.
+  // The ongoing dose card, in every mode: what was taken, when, and how much
+  // in the last 24 hours. **No limit and no next-dose time (2026-12-02).**
+  // "2 of 3" and "Next dose from 14:20" worked out the person's dosing from
+  // the limits they entered, which is dosing help (Apple 1.4.2, and medical
+  // device rules); the card now only states what was taken.
   function doseCard() {
     if (!lastDose?.medication) return null;
     const letter = classLetter(lastLibrary?.class);
@@ -107,9 +105,8 @@ export function TodaySummary({
     );
   }
 
-  // The dose card's detail: the amount, when it was taken and the 24-hour
-  // position, then the next-dose line when a minimum gap was entered and
-  // hasn't elapsed.
+  // The dose card's detail: the amount, when it was taken, and the 24-hour
+  // total when there was more than this one dose.
   function lastDoseDetail() {
     if (!lastDose?.medication) return null;
     const units = doseUnits(lastDose.medication);
@@ -121,12 +118,9 @@ export function TodaySummary({
           {[
             unitsLabel(units, lastLibrary),
             `${takenIn24h > units ? 'last taken' : 'taken'} ${formatTime(lastDose.time)}`,
-            lastLibrary?.maxPerDay ? `${takenIn24h} of ${lastLibrary.maxPerDay} in the last 24h` : null,
+            takenIn24h > units ? `${unitsLabel(takenIn24h, lastLibrary)} in the last 24h` : null,
           ].filter(Boolean).join(' · ')}
         </p>
-        {position?.tooSoon && position.nextAllowedAt && (
-          <p>Next dose from {formatTime(position.nextAllowedAt)}, by the gap you entered.</p>
-        )}
       </>
     );
   }

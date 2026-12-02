@@ -1,15 +1,15 @@
 import { useEffect, useRef } from 'react';
-import type { Attack, Medication } from '../types';
+import type { Attack } from '../types';
 import { buildWidgetSnapshot, publishWidgetSnapshot } from '../utils/widgetSnapshot';
 import { isStoreLocked } from '../lib/store';
 
 /**
  * Keeps the home-screen widget's copy of the diary current.
  *
- * It watches `attacks` and `medications` rather than hooking each writer, so
- * every path that changes what the widget shows is covered by construction —
- * starting an attack, a reading, a dose, ending it, a limit edited in the
- * library, and the merge that lands after a sync pull. Adding a new writer
+ * It watches `attacks` rather than hooking each writer, so every path that
+ * changes what the widget shows is covered by construction — starting an
+ * attack, a reading, a dose, ending it. (Medications went 2026-12-02: the
+ * widget no longer shows the library's limits.) Adding a new writer
  * later cannot forget to tell the widget.
  *
  * **The publish on `hidden` is the load-bearing one.** Backgrounding the app
@@ -21,7 +21,7 @@ import { isStoreLocked } from '../lib/store';
  * their own. A dose ages out of the rolling 24h, and a minimum gap elapses,
  * with nothing running to notice.
  */
-export function useWidgetSnapshot(attacks: Attack[], medications: Medication[]): void {
+export function useWidgetSnapshot(attacks: Attack[]): void {
   // What was last handed over, minus its timestamp — so an unchanged diary
   // doesn't reload the widget's timeline on every render. WidgetKit's refresh
   // budget is finite and spending it on identical payloads is how a widget
@@ -32,7 +32,7 @@ export function useWidgetSnapshot(attacks: Attack[], medications: Medication[]):
     const publish = () => {
       // A locked store holds a stand-in diary; the widget keeps what it had.
       if (isStoreLocked()) return;
-      const snapshot = buildWidgetSnapshot(attacks, medications);
+      const snapshot = buildWidgetSnapshot(attacks);
       // Everything except the build time: that changes on every call, so
       // comparing the whole payload would make the dedupe a no-op.
       const key = JSON.stringify({ ...snapshot, updatedAt: '' });
@@ -49,5 +49,5 @@ export function useWidgetSnapshot(attacks: Attack[], medications: Medication[]):
       document.removeEventListener('visibilitychange', onVisibility);
       window.removeEventListener('focus', onVisibility);
     };
-  }, [attacks, medications]);
+  }, [attacks]);
 }

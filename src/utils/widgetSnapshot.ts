@@ -1,10 +1,10 @@
 import { Capacitor } from '@capacitor/core';
 import { LiddWidget } from './liddWidgetPlugin';
-import type { Attack, Medication } from '../types';
+import type { Attack } from '../types';
 import { attackLatestSeverity, attackMaxSeverity, maxSeverity } from './stats';
 import { isRetired } from './retired';
 import { findOngoing, isOngoing } from './ongoing';
-import { DAY_MS, checkDose, doseUnits, findMedication, lastDoseSnapshot } from './medGuardrails';
+import { DAY_MS, doseUnits, lastDoseSnapshot } from './medGuardrails';
 
 // What the home-screen widget reads.
 //
@@ -142,7 +142,6 @@ function dosesInWindow(attacks: Attack[], name: string, nowMs: number): { at: st
  */
 export function buildWidgetSnapshot(
   attacks: Attack[],
-  medications: Medication[],
   nowMs: number = Date.now(),
 ): WidgetSnapshot {
   const ongoing = findOngoing(attacks);
@@ -167,11 +166,6 @@ export function buildWidgetSnapshot(
 
   const lastDose = ongoing ? lastDoseSnapshot(ongoing) : null;
   const doseName = lastDose?.medication?.name ?? '';
-  const library = findMedication(medications, doseName);
-  // Asked with zero further units, exactly as Today asks it: this reports
-  // where the *last* dose left things, rather than pre-judging a dose nobody
-  // has said they are taking.
-  const position = lastDose ? checkDose(library, attacks, doseName, 0, new Date(nowMs).toISOString()) : null;
 
   return {
     v: WIDGET_SNAPSHOT_VERSION,
@@ -192,10 +186,11 @@ export function buildWidgetSnapshot(
           name: lastDose.medication.name,
           takenAt: lastDose.time,
           windowDoses: dosesInWindow(attacks, doseName, nowMs),
-          maxPerDay: library?.maxPerDay ?? null,
-          // Only while it hasn't elapsed — a gap that has passed is not a fact
-          // the widget has any use for.
-          nextAllowedAt: position?.tooSoon ? position.nextAllowedAt : null,
+          // Always null since 2026-12-02: no limit and no next-dose time on
+          // the widget, same as Today's dose card (dosing help). Kept in the
+          // payload so the extension's decoding doesn't change.
+          maxPerDay: null,
+          nextAllowedAt: null,
         }
       : null,
   };

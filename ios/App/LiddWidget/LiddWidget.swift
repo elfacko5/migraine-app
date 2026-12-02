@@ -141,10 +141,9 @@ struct LiddProvider: TimelineProvider {
             }
         }
 
-        // Dose figures that change by themselves: the minimum-gap line, and
-        // the 24 h count each time a dose ages out of the window.
+        // The 24 h count changes by itself each time a dose ages out of the
+        // window. (No next-dose line since 2026-12-02.)
         if let dose = snapshot?.dose {
-            if let next = LiddDate.parse(dose.nextAllowedAt), next > now { dates.append(next) }
             for event in dose.windowDoses {
                 if let at = LiddDate.parse(event.at) {
                     let out = at.addingTimeInterval(86_400)
@@ -436,22 +435,11 @@ private struct DoseBlock: View {
                     .lineLimit(1)
             }
             Spacer(minLength: 6)
-            if let next = LiddDate.parse(dose.nextAllowedAt), next > now {
-                // The user's own number, stated. Never an instruction.
-                Text("Next dose from \(timeOfDay(next))")
-                    .font(LiddFont.footnote())
-                    .foregroundColor(.liddSecondary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-                    .padding(.bottom, 4)
-            }
-            // Back from the 2026-09 trim (backlog item 12): the only figure
-            // anywhere that answers "how much is already in me" without opening
-            // the app. "1 of 2" only when the user entered a max — the widget
-            // states a limit only when it was given one — and the same "of …
-            // in 24 h" shape `MedicationInput` uses.
+            // The only figure anywhere that answers "how much is already in
+            // me" without opening the app. A plain count since 2026-12-02: no
+            // "of" a limit and no next-dose time, which are dosing help.
             let units = dose.unitsInWindow(at: now)
-            Text(dose.maxPerDay.map { "\(unitsText(units)) of \(unitsText($0))" } ?? unitsText(units))
+            Text(unitsText(units))
                 .font(LiddFont.fixed(17))
                 .foregroundColor(.liddPrimary)
                 .lineLimit(1)
