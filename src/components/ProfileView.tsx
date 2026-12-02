@@ -12,7 +12,7 @@ import { ProfileSubPage } from './ProfileSubPage';
 import { SegmentedControl } from './SegmentedControl';
 import { SectionLabel, SettingsList, SettingsRow, Switch } from './settingsUi';
 import { pendingReminders, notificationPermission, cancelNotification, clearDeliveredReminders, type PendingReminder } from '../utils/notifications';
-import { TabletIcon, EyeIcon, DataIcon, ChecklistIcon, BellIcon } from './drawnIcons';
+import { TabletIcon, EyeIcon, DataIcon, BellIcon } from './drawnIcons';
 import { NotificationSettings } from './NotificationSettings';
 import { DeleteAllDialog } from './DeleteAllDialog';
 import appIcon from '../assets/app-icon.png';
@@ -26,14 +26,10 @@ const STEP_A_PX: Record<TextScale, number> = { xs: 13, sm: 17, md: 21, lg: 26, x
 const SCALE_ROOT_PX: Record<TextScale, number> = { xs: 14, sm: 15, md: 16, lg: 22, xl: 24 };
 const SCALE_NAME: Record<TextScale, string> = { xs: 'XS', sm: 'Small', md: 'Medium', lg: 'Large', xl: 'XL' };
 
-export type ProfileSection = 'medications' | 'guides' | 'hit6' | 'display' | 'reminders' | 'data' | 'about';
+export type ProfileSection = 'medications' | 'guides' | 'display' | 'reminders' | 'data' | 'about';
 
 interface MenuProps {
   onOpen: (section: ProfileSection) => void;
-  /** Shows a quiet marker on the Headache impact row when it's worth
-   *  answering again. This is the *only* place HIT-6 asks for attention —
-   *  deliberately not a card on Today and not a notification. */
-  hit6Due?: boolean;
   /** The background state worth seeing without tapping in: whether
    *  reminders will fire. */
   remindersOn: boolean;
@@ -69,15 +65,15 @@ function AboutIcon({ className }: { className?: string }) {
 // behaves and where its data is. Rows are one line: a label, and a trailing state
 // only where there is one to see (2026-11-25, Sunny — the v4 sub-text was
 // mostly a description of the page behind the row; see docs/decisions.md,
-// "Settings rows lose their sub-text"). Headache impact is kept though the v4 board omits
-// it. Account & sync went on 2026-12-02: the diary stays on the phone. About is new. The prototype's doctor-report / states-preview
+// "Settings rows lose their sub-text"). Headache impact (HIT-6) and Account &
+// sync both went on 2026-12-02: HIT-6 is licensed, and the diary stays on the
+// phone. About is new. The prototype's doctor-report / states-preview
 // rows stay out (a report is its own feature; the others are prototype tools).
 const MENU_GROUPS: { label: string; items: MenuItem[] }[] = [
   {
     label: 'Your diary',
     items: [
       { id: 'medications', Icon: TabletIcon, label: 'My medications' },
-      { id: 'hit6', Icon: ChecklistIcon, label: 'Headache impact' },
       { id: 'reminders', Icon: BellIcon, label: 'Reminders' },
     ],
   },
@@ -91,14 +87,11 @@ const MENU_GROUPS: { label: string; items: MenuItem[] }[] = [
   },
 ];
 
-// Every row opens its own sub-page. The "Due" marker on Headache impact stays
-// text, not a dot — a dot reads as an alert, and this is a suggestion about a
-// questionnaire.
-export function ProfileView({ onOpen, hit6Due = false, remindersOn }: MenuProps) {
+// Every row opens its own sub-page.
+export function ProfileView({ onOpen, remindersOn }: MenuProps) {
   const trailingFor = (id: ProfileSection): string | undefined => {
     switch (id) {
       case 'reminders': return remindersOn ? 'On' : 'Off';
-      case 'hit6': return hit6Due ? 'Due' : undefined;
       default: return undefined;
     }
   };

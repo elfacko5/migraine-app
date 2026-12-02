@@ -135,7 +135,7 @@
      this bucket originally. Only Hit6View's own result card is left: HIT-6
      has no v4 board at all (docs/redesign-v4's own gap list), so there's
      nothing to confirm a move against. */
-  --radius-inset:      0.75rem;  /* a card at 12px: Hit6View's result card only (no v4 board to check against) */
+  --radius-inset:      0.75rem;  /* a card at 12px: SeverityBreakdown's (Hit6View, its other user, went 2026-12-02) */
   /* --radius-control-sm (8px) retired 2026-11-26. Its last callers were small
      buttons shrunk by hand: Refresh is now `btn-secondary btn-compact` (the
      in-card size), and the text-only buttons (Clear all, Cancel, Add a

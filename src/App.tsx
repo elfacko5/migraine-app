@@ -4,7 +4,6 @@ import { useAttacks, type SnapshotEntry } from './hooks/useAttacks';
 import { useUserPrefs, PAIN_AREAS } from './hooks/useUserPrefs';
 import { useMedications } from './hooks/useMedications';
 import { isDeletedName, isLogged, medLabel, stampSnapshot } from './utils/medResolve';
-import { useHit6 } from './hooks/useHit6';
 import { useNotifications } from './hooks/useNotifications';
 import { useSettings } from './hooks/useSettings';
 import { AppRoot } from 'code-ds';
@@ -41,8 +40,6 @@ import { PastAttackForm } from './components/PastAttackForm';
 import { UpdateAttackForm } from './components/UpdateAttackForm';
 import { OngoingAttackBanner } from './components/OngoingAttackBanner';
 import { AttackFreeCard } from './components/AttackFreeCard';
-import { Hit6Prompt } from './components/Hit6Prompt';
-import { hit6Due } from './utils/hit6';
 import { TodaySummary } from './components/TodaySummary';
 import { WeekCard } from './components/WeekCard';
 import { CheckInCard } from './components/CheckInCard';
@@ -55,7 +52,6 @@ import { DEFAULT_FILTERS, PERIOD_SEGMENTS, type LogFilters, type SortOrder, type
 import { ProfileView, DisplayPanel, RemindersPanel, DataPanel, AboutPanel, type ProfileSection } from './components/ProfileView';
 import { MedicationsView } from './components/MedicationsView';
 import { GuidesView } from './components/GuidesView';
-import { Hit6View } from './components/Hit6View';
 import { EditMedicationForm } from './components/EditMedicationForm';
 import { AddMedicationWizard } from './components/AddMedicationWizard';
 import { Toast } from './components/Toast';
@@ -146,9 +142,6 @@ export default function App() {
   const {
     medications, guides, deleted, setGuide, addMedication, updateMedications, removeMedication,
   } = useMedications();
-  const {
-    hit6Entries, hit6DismissedAt, addHit6, removeHit6, dismissHit6,
-  } = useHit6();
   const { shouldPrompt, requestPermission } = useNotifications();
   const {
     textScale, setTextScale, brightness, theme, setTheme, attackMode, setAttackMode,
@@ -167,21 +160,6 @@ export default function App() {
   // Whether the Profile row shows its "Due" marker. Recomputed per render
   // rather than on a tick: the window is four weeks, so it does not need to
   // turn over live, and the Profile tab is re-entered often enough.
-  // Two different questions, and they must not share an answer. The Profile
-  // row reports *status* and ignores the dismissal — "Not now" silences an
-  // interruption, it doesn't make the questionnaire un-due, and a settings
-  // page that hid that would be lying. The Today card is the interruption, so
-  // it is the one the dismissal applies to.
-  const hit6IsDue = useMemo(() => hit6Due(hit6Entries), [hit6Entries]);
-  // Not before the first attack is logged (2026-11-27, Sunny's call): on a
-  // fresh install it was the loudest thing on Today, a six-question form put
-  // ahead of the one thing a new user came to do. The Settings row above
-  // still reports it as due — that's status, not an interruption.
-  const hit6Prompting = useMemo(
-    () => attacks.length > 0 && hit6Due(hit6Entries, hit6DismissedAt),
-    [attacks.length, hit6Entries, hit6DismissedAt],
-  );
-
   // Medications offered in the logging wizard and used to correct spoken drug
   // names in voiceParse: the user's own acute library first, in their order,
   // then anything found in history that isn't already there.
@@ -687,11 +665,7 @@ export default function App() {
             )}
 
             {/* Below the hero card: the last dose taken during an attack, and
-                the month's two figures. No overuse warnings (2026-11-30).
-                Ranked above the HIT-6 prompt (2026-09-25, Sunny's call): the
-                last dose is the "next hour" question Today exists to answer,
-                where HIT-6 is a four-week retrospective that's never urgent —
-                so the actionable figure outranks the one that can wait. */}
+                the month's two figures. No overuse warnings (2026-11-30). */}
             {(ongoingAttack || lastAttackEnd) && (
               <TodaySummary
                 attacks={attacks}
@@ -702,17 +676,9 @@ export default function App() {
               />
             )}
 
-            {/* Offered on Today when it's due, on Sunny's instruction — see
-                Hit6Prompt for why that reverses the original "Profile row
-                only" call, and for the two things that keep it from nagging.
-                Hidden in attack mode: it changes nothing about the next hour. */}
-            {hit6Prompting && !attackMode && (
-              <Hit6Prompt
-                first={hit6Entries.length === 0}
-                onStart={() => { setTab('profile'); setProfileSheet('hit6'); }}
-                onDismiss={dismissHit6}
-              />
-            )}
+            {/* No HIT-6 prompt (2026-12-02): HIT-6 is a licensed
+                questionnaire, removed for v1. Its stored answers stay in
+                `hd_hit6` and in exports. */}
 
             {!ongoingAttack && !lastAttackEnd && (
               // Built as Logs' own empty state (`HistoryView`, v4 "LogsEmptyDark")
@@ -780,7 +746,6 @@ export default function App() {
           <section className="space-y-4">
             <ProfileView
               onOpen={setProfileSheet}
-              hit6Due={hit6IsDue}
               remindersOn={defaultNotifConfig.enabled}
             />
           </section>
@@ -943,14 +908,6 @@ export default function App() {
             guides={guides}
             onSetGuide={setGuide}
             onClose={() => setProfileSheet('medications')}
-          />
-        )}
-        {profileSheet === 'hit6' && (
-          <Hit6View
-            entries={hit6Entries}
-            onSubmit={addHit6}
-            onDelete={removeHit6}
-            onClose={() => setProfileSheet(null)}
           />
         )}
         {profileSheet === 'display' && (
