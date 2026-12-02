@@ -5,6 +5,7 @@ import { formatDatetime, formatTime, everyLabel } from '../utils/format';
 import { AttackCard } from './AttackCard';
 import { exportData, lastExportAt, readBackupFile, applyBackup, requestDeleteAndReload, type ParsedBackup, type BackupProblem } from '../utils/backup';
 import { Capacitor } from '@capacitor/core';
+import { flushStore } from '../lib/store';
 import { StatusNotice, FileWarningMark, UpdateMark } from './StatusNotice';
 import { ConfirmDialog } from './ConfirmDialog';
 import { ProfileSubPage } from './ProfileSubPage';
@@ -889,9 +890,11 @@ export function DataPanel({ onClose, attackCount, checkInCount, medCount, remind
         }
         confirmLabel="Import & reload"
         onCancel={() => setPending(null)}
-        onConfirm={() => {
+        onConfirm={async () => {
           if (pending) {
             applyBackup(pending.data);
+            // Into the file before the reload, not left to the mirror.
+            await flushStore().catch(() => {});
             window.location.reload();
           }
         }}

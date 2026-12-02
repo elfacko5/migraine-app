@@ -16,6 +16,7 @@
 
 import { Capacitor } from '@capacitor/core';
 import { Directory, Encoding, Filesystem } from '@capacitor/filesystem';
+import { Preferences } from '@capacitor/preferences';
 
 const DIR = Directory.Library;
 const FOLDER = 'lidd';
@@ -95,26 +96,57 @@ export const store = {
   },
 };
 
-async function readDiary(path: string): Promise<DiaryFile | null> {
+type ReadResult = { kind: 'ok'; file: DiaryFile } | { kind: 'missing' } | { kind: 'unreadable' };
+
+async function exists(path: string): Promise<boolean> {
+  try { await Filesystem.stat({ path, directory: DIR }); return true; } catch { return false; }
+}
+
+/** **Missing and unreadable are different answers** (review of aa53fc0).
+ *  A file that is there but can't be read — damaged, or the app woken in
+ *  the background before the phone's first unlock, when Library files are
+ *  still locked — must never be taken for "no diary yet". */
+async function readDiary(path: string): Promise<ReadResult> {
+  if (!(await exists(path))) return { kind: 'missing' };
   try {
     const { data } = await Filesystem.readFile({ path, directory: DIR, encoding: Encoding.UTF8 });
     const parsed = JSON.parse(typeof data === 'string' ? data : await data.text()) as DiaryFile;
-    if (!parsed || typeof parsed !== 'object' || typeof parsed.data !== 'object' || parsed.data === null) return null;
-    return parsed;
+    if (!parsed || typeof parsed !== 'object' || typeof parsed.data !== 'object' || parsed.data === null) return { kind: 'unreadable' };
+    return { kind: 'ok', file: parsed };
   } catch {
-    return null; // missing or unreadable
+    return { kind: 'unreadable' };
   }
 }
 
+/** Set (in UserDefaults, which iOS doesn't clear like web storage) once the
+ *  file has been written. With it set, a missing file is a missing file,
+ *  never a first launch. */
+const FILE_MADE_KEY = 'lidd_diary_file_made';
+async function fileWasMade(): Promise<boolean> {
+  try { return (await Preferences.get({ key: FILE_MADE_KEY })).value === '1'; } catch { return false; }
+}
+
+/** Set when a diary file exists but can't be read: this session then never
+ *  writes the file (the mirror still gets every change), so it can't be
+ *  replaced by whatever this session holds. The next launch tries again. */
+let fileLocked = false;
+
 async function writeNow(): Promise<void> {
-  if (!cache) return;
+  if (!cache || fileLocked) return;
   const body: DiaryFile = { format: FORMAT, rev, savedAt: new Date().toISOString(), data: Object.fromEntries(cache) };
   const json = JSON.stringify(body);
   await Filesystem.writeFile({ path: NEXT, data: json, directory: DIR, encoding: Encoding.UTF8, recursive: true });
+  await promoteNext();
+  void Preferences.set({ key: FILE_MADE_KEY, value: '1' }).catch(() => {});
+}
+
+/** Moves NEXT over MAIN. */
+async function promoteNext(): Promise<void> {
   try {
     await Filesystem.rename({ from: NEXT, to: MAIN, directory: DIR, toDirectory: DIR });
   } catch {
-    // Some versions refuse to rename over an existing file.
+    // Some versions refuse to rename over an existing file. A crash between
+    // these two leaves only NEXT, which load takes and promotes first.
     await Filesystem.deleteFile({ path: MAIN, directory: DIR }).catch(() => {});
     await Filesystem.rename({ from: NEXT, to: MAIN, directory: DIR, toDirectory: DIR });
   }
@@ -152,38 +184,77 @@ export async function flushStore(): Promise<void> {
 /**
  * Loads the diary into memory. Call once, before the first render.
  *
- * Takes the file, unless the mirror is newer (a file write failed last time)
- * or there is no file yet — the first launch after this change, when the
- * diary is still only in localStorage. Either way the file is then written
- * from what was taken.
+ * - **Both files readable:** the newer by `rev` (a crash after writing NEXT
+ *   but before the rename leaves NEXT newer).
+ * - **Only NEXT readable:** taken, and renamed to MAIN *before* any write, so
+ *   the next save never writes over the only copy.
+ * - **A file exists but can't be read:** the mirror is used for this session
+ *   if it has anything, the file is left alone (`fileLocked`).
+ * - **No file:** the first launch after this change. The mirror is copied
+ *   into the file and read back — unless the file was made before and the
+ *   mirror is empty, which is treated like an unreadable file.
+ *
+ * The mirror wins over a readable file only when its revision is higher,
+ * meaning a file write failed last time. An iOS-cleared mirror has no
+ * revision, so it never wins; one emptied by Delete all data has a higher
+ * one, so it does.
  */
 export async function initStore(): Promise<void> {
   if (!native) return;
-  const file = (await readDiary(MAIN)) ?? (await readDiary(NEXT));
+  const main = await readDiary(MAIN);
+  const next = await readDiary(NEXT);
   const mirror = mirrorHdKeys();
   const mirrorAt = mirrorRev();
 
-  // An empty mirror never wins: that is exactly what iOS clearing
-  // localStorage looks like.
-  const useMirror = !file || (mirror.size > 0 && mirrorAt > (file.rev ?? 0));
-  cache = useMirror ? mirror : new Map(Object.entries(file.data));
-  rev = Math.max(file?.rev ?? 0, mirrorAt);
+  let file: DiaryFile | null = null;
+  let fromNext = false;
+  if (main.kind === 'ok' && next.kind === 'ok') {
+    fromNext = (next.file.rev ?? 0) > (main.file.rev ?? 0);
+    file = fromNext ? next.file : main.file;
+  } else if (main.kind === 'ok') {
+    file = main.file;
+  } else if (next.kind === 'ok') {
+    file = next.file; fromNext = true;
+  }
 
-  if (useMirror) {
-    // Copy across now and check it reads back the same.
+  const unreadable = !file && (main.kind === 'unreadable' || next.kind === 'unreadable');
+  // Both missing although the file was made once: copy the mirror back only
+  // if it holds something. An empty one stays in memory and writes nothing.
+  const lostWithEmptyMirror = !file && !unreadable && mirror.size === 0 && (await fileWasMade());
+
+  if (unreadable || lostWithEmptyMirror) {
+    // There is (or was) a diary file we can't read now. Don't touch it.
+    fileLocked = true;
+    cache = mirror;
+    rev = mirrorAt;
+    console.error('The diary file could not be read; using the localStorage copy this time.');
+  } else if (!file) {
+    // First launch after the change (or the file gone and the mirror still
+    // here): copy the mirror into the file.
+    cache = mirror;
+    rev = mirrorAt;
     try {
       await writeNow();
       const back = await readDiary(MAIN);
-      const same = back !== null && JSON.stringify(back.data) === JSON.stringify(Object.fromEntries(cache));
+      const same = back.kind === 'ok' && JSON.stringify(back.file.data) === JSON.stringify(Object.fromEntries(cache));
       if (!same) console.error('The diary file did not read back the same; localStorage still has it.');
     } catch (err) {
       console.error('Writing the diary file failed; localStorage still has it:', err);
     }
   } else {
-    // Bring the mirror up to date with the file, so it is a real fallback.
-    for (const [k, v] of cache) if (mirror.get(k) !== v) mirrorSet(k, v);
-    for (const k of mirror.keys()) if (!cache.has(k)) mirrorRemove(k);
-    if (!mirrorBroken) mirrorSet(REV_KEY, String(rev));
+    const fileRev = file.rev ?? 0;
+    const useMirror = mirrorAt > fileRev;
+    cache = useMirror ? mirror : new Map(Object.entries(file.data));
+    rev = Math.max(fileRev, mirrorAt);
+    if (fromNext) await promoteNext().catch((err) => console.error('Moving the diary file into place failed:', err));
+    if (useMirror) {
+      scheduleWrite();
+    } else {
+      // Bring the mirror up to date with the file, so it is a real fallback.
+      for (const [k, v] of cache) if (mirror.get(k) !== v) mirrorSet(k, v);
+      for (const k of mirror.keys()) if (!cache.has(k)) mirrorRemove(k);
+      if (!mirrorBroken) mirrorSet(REV_KEY, String(rev));
+    }
   }
 
   // iOS gives a backgrounded app a moment; make sure the last change is in.

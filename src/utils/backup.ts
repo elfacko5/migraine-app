@@ -186,7 +186,7 @@ export function requestDeleteAndReload(
 
 /**
  * Runs at boot (`main.tsx`) before the app renders. If a delete was asked
- * for: clears any `sb-` session that slipped back in, cancels each attack's
+ * for: cancels each attack’s
  * reminder, removes every `hd_` key (the set Export writes), clears delivered
  * reminders, and leaves the flag for the message.
  */
@@ -203,13 +203,12 @@ export function runPendingDelete(
   deleteNow(cancelReminder, clearDelivered);
 }
 
-/** The delete itself: any `sb-` session, each attack's reminder, every `hd_`
- *  key, delivered reminders — then the flag for the message. */
+/** The delete itself: each attack's reminder, every `hd_` key, delivered
+ *  reminders — then the flag for the message. */
 function deleteNow(
   cancelReminder: (attackId: number) => void,
   clearDelivered: () => Promise<void>,
 ): void {
-  for (const k of Object.keys(localStorage)) if (k.startsWith('sb-')) localStorage.removeItem(k);
   try {
     const attacks = JSON.parse(store.getItem('hd_attacks') ?? '[]') as { id?: unknown }[];
     for (const a of attacks) if (typeof a?.id === 'number') cancelReminder(a.id);
