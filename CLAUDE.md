@@ -17,7 +17,7 @@ Lidd: a migraine diary. This file is only the rules that apply everywhere and a 
 | `AttackDetail`, `SeverityBreakdown`, edit windows | [`docs/attack-detail.md`](docs/attack-detail.md) |
 | Any way to change an existing attack or reading | [`docs/editing-assessment.md`](docs/editing-assessment.md) |
 | Insights | [`docs/insights.md`](docs/insights.md) |
-| Settings tab, HIT-6 | [`docs/settings.md`](docs/settings.md) |
+| Settings tab, About, "When to see a doctor" | [`docs/settings.md`](docs/settings.md) |
 | Medications, dose counts, overuse guardrails | [`docs/medications.md`](docs/medications.md), and [`docs/plan-medication-flows.md`](docs/plan-medication-flows.md) for the add/edit/guides/remove flows |
 | Pain areas, head diagram | [`docs/pain-areas.md`](docs/pain-areas.md) |
 | Reminders: scheduling, sound, answering | [`docs/notifications.md`](docs/notifications.md) |

@@ -17,7 +17,7 @@ Drill-down (enter from right, filled-circle back and bin buttons). Rebuilt 2026-
 - **A details-only reading's time means nothing** (`isDetailOnly`, `utils/readings.ts`): it's stamped at an end that can later change. Bound end/update times with `lastReading`, leave these out of severity averages, and draw them on the end row.
 - **Unknown end** ("gone when you woke up"): never a length. Moon + "ended in sleep"; optional `wokeAt` shows "up to Xh" and is still excluded from duration figures. `woke_at` is pushed **only when set**.
 - Chart: 1–10, readings evenly spaced, nothing drawn after the last reading, max four time labels.
-- Medication: **one row per intake**, "Pain 5 → 3 / N h later / helped" from `attackDoseOutcomes`.
+- Medication: **one row per intake**, "Pain 5 → 3 / N h later" from `attackDoseOutcomes`. **No "helped"** or any verdict on a dose (2026-12-02): the two readings only.
 - "Where it hurt": Worst / **Last logged** (never "end" — it can be hours earlier); dash = not recorded.
 - Timeline: every reading oldest first. `no_change` lists no areas.
 - Footer: Add update; End attack beside it while ongoing. Wraps at large text.

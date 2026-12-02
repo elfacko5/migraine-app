@@ -2696,3 +2696,17 @@ Sunny's call, from the phone. Live asked no symptoms, reliefs or Felt like (the 
 **Not yet checked:** a real restore from an iCloud or computer backup onto a phone. The simulator proved the copy, the writes and surviving a wiped web view, not the backup itself. That is on the launch checklist.
 
 **Revisit if** cross-device sync is ever wanted again: it needs a server and the release work above, or Apple's answer on CloudKit.
+
+## Regulatory decisions applied (2026-12-02)
+
+**The rule (Sunny):** a team of one can't take on a regulated release, so anything that could need a regulator's approval is changed or removed, and Sunny decides each one. The recommended options were taken for all five on the launch checklist:
+
+- **"Next dose from 14:20, by the gap you entered"** (Today, widget): removed. Working out when a medicine may next be taken from the user's limits is a dosage calculator in Apple 1.4.2's terms, and dosing help under medical device rules.
+- **"2 of 3 in the last 24h"** (Today, widget): now a plain total, shown only when there was more than the one dose ("3 tablets in the last 24h"). The widget payload keeps `maxPerDay`/`nextAllowedAt` but always sends null.
+- **"helped" / "a bit" / "didn't help"** (Detail, the saved and ended summaries, Update/End rows, Insights' "N helped"): replaced by the two readings, "Pain 7 → 3, 2 h later". Judging whether a treatment worked is the interpretation that makes software a device. The Update/End step asks "How bad was it, about 2 hours after?" instead of "Did it help?". `doseHelped`, `doseOutcomeWord` and `MedResponse.helped` are gone.
+- **HIT-6:** removed for v1 (licensed). Stored answers kept.
+- **Red-flag warnings (SNOOP):** not built. A general "When to see a doctor" page in About instead, which never reads the diary.
+
+**Kept, Sunny's call:** Insights' guideline counts and the Guides page, Siri, the widget, reminders. They report and don't conclude.
+
+**Open, needs Sunny:** the log flow's own limit warnings (`DoseLimitNote` in `MedicationEntry.tsx`): "That would put you past the 3 in 24 hours you entered", "You entered a 4-hour gap between doses", "2 of 3 in 24 hours, counting this one". Checks against the user's limits at the moment of taking a dose, closer to dosing help than anything removed here; untouched until decided.
