@@ -121,8 +121,9 @@ const FEEDBACK_EMAIL = 'feedback@lidd.app';
 // made. The v4 board's Privacy policy / Terms of use rows are held for now
 // (legal content that doesn't exist yet).
 export function AboutPanel({ onClose }: { onClose: () => void }) {
-  const [view, setView] = useState<'about' | 'feedback'>('about');
+  const [view, setView] = useState<'about' | 'feedback' | 'doctor'>('about');
   if (view === 'feedback') return <FeedbackPage onBack={() => setView('about')} />;
+  if (view === 'doctor') return <WhenToSeeADoctor onBack={() => setView('about')} />;
   return (
     <ProfileSubPage title="About Lidd" onClose={onClose}>
       <div className="space-y-6">
@@ -139,9 +140,58 @@ export function AboutPanel({ onClose }: { onClose: () => void }) {
           Lidd is a diary for you and your doctor. It records attacks, medication and how they affect you — it doesn't diagnose, score severity or give medical advice. If you're in doubt about a symptom, talk to a doctor or pharmacist.
         </p>
         <SettingsList>
+          <SettingsRow onClick={() => setView('doctor')}>When to see a doctor</SettingsRow>
           <SettingsRow onClick={() => setView('feedback')}>Send feedback</SettingsRow>
         </SettingsList>
         <p className="text-center text-sm text-text-secondary">Made in Copenhagen.</p>
+      </div>
+    </ProfileSubPage>
+  );
+}
+
+// **General information, the same for everyone (2026-12-02).** This replaces
+// the planned red-flag warnings (SNOOP): a warning set off by what someone
+// logged is a medical judgement, the clearest case for regulatory approval.
+// A page that never reads the diary and says so is information, like a
+// leaflet. Wording to be checked by a clinician before launch. Plain, not
+// alarmist (dossier §9.3): "get checked", never "this could be serious".
+const SEE_NOW = [
+  'Starts suddenly and is very bad, at its worst within about a minute',
+  'Comes with weakness, numbness, a drooping face, trouble speaking or confusion',
+  'Comes with a fever and a stiff neck, or a rash',
+  'Follows a blow to the head',
+  'Comes with a seizure or fainting',
+];
+const SEE_SOON = [
+  'Your headaches start after age 50, or are a new kind for you',
+  'They come more often, get worse, or feel different from usual',
+  'A headache wakes you up, or gets worse when you lie down, cough or strain',
+  'An aura lasts more than an hour, or is different from your usual one',
+  'You are pregnant or have just given birth, and have a new or bad headache',
+];
+
+function WhenToSeeADoctor({ onBack }: { onBack: () => void }) {
+  return (
+    <ProfileSubPage title="When to see a doctor" onClose={onBack}>
+      <div className="space-y-6">
+        <p className="text-sm leading-relaxed text-text-secondary">
+          Most headaches aren’t dangerous. These are the signs doctors ask people to get checked. Lidd doesn’t look for them in your diary.
+        </p>
+        <section className="space-y-2">
+          <h2 className="text-base font-semibold text-text-primary">Get help straight away</h2>
+          <p className="text-sm text-text-secondary">Call your local emergency number if a headache:</p>
+          <ul className="list-disc space-y-1.5 pl-5 text-sm leading-relaxed text-text-primary">
+            {SEE_NOW.map((t) => <li key={t}>{t}</li>)}
+          </ul>
+        </section>
+        <section className="space-y-2">
+          <h2 className="text-base font-semibold text-text-primary">See a doctor soon</h2>
+          <p className="text-sm text-text-secondary">Book an appointment if:</p>
+          <ul className="list-disc space-y-1.5 pl-5 text-sm leading-relaxed text-text-primary">
+            {SEE_SOON.map((t) => <li key={t}>{t}</li>)}
+          </ul>
+        </section>
+        <p className="text-sm text-text-secondary">If you’re not sure, ask a doctor or pharmacist.</p>
       </div>
     </ProfileSubPage>
   );
