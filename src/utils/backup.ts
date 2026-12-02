@@ -1,9 +1,10 @@
-// Export / import all app data (everything lives under the `hd_` localStorage
-// prefix: attacks, triggers, symptoms, reliefs, notification + UI settings).
+// Export / import all app data (everything lives under the `hd_` prefix in
+// the store: attacks, triggers, symptoms, reliefs, notification + UI settings).
 
 import { Capacitor } from '@capacitor/core';
 import { Directory, Encoding, Filesystem } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
+import { store } from '../lib/store';
 
 const PREFIX = 'hd_';
 
@@ -35,10 +36,9 @@ const isShareCancel = (e: unknown) => /cancel/i.test(e instanceof Error ? e.mess
  */
 export async function exportData(): Promise<void> {
   const data: Record<string, string> = {};
-  for (let i = 0; i < localStorage.length; i++) {
-    const key = localStorage.key(i);
-    if (key?.startsWith(PREFIX)) {
-      const v = localStorage.getItem(key);
+  for (const key of store.keys()) {
+    if (key.startsWith(PREFIX)) {
+      const v = store.getItem(key);
       if (v !== null) data[key] = v;
     }
   }
@@ -133,7 +133,7 @@ export async function readBackupFile(file: File): Promise<ReadResult> {
 
 export function applyBackup(data: Record<string, string>): void {
   for (const [k, v] of Object.entries(data)) {
-    if (k.startsWith(PREFIX)) localStorage.setItem(k, v);
+    if (k.startsWith(PREFIX)) store.setItem(k, v);
   }
 }
 
@@ -200,7 +200,7 @@ function deleteNow(
 ): void {
   for (const k of Object.keys(localStorage)) if (k.startsWith('sb-')) localStorage.removeItem(k);
   try {
-    const attacks = JSON.parse(localStorage.getItem('hd_attacks') ?? '[]') as { id?: unknown }[];
+    const attacks = JSON.parse(store.getItem('hd_attacks') ?? '[]') as { id?: unknown }[];
     for (const a of attacks) if (typeof a?.id === 'number') cancelReminder(a.id);
   } catch {
     /* unreadable list: nothing to cancel */
@@ -211,5 +211,5 @@ function deleteNow(
 }
 
 function deleteHdKeys(): void {
-  for (const k of Object.keys(localStorage)) if (k.startsWith(PREFIX)) localStorage.removeItem(k);
+  for (const k of store.keys()) if (k.startsWith(PREFIX)) store.removeItem(k);
 }

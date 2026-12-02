@@ -1,4 +1,5 @@
 import { useState, useCallback, useEffect, useRef } from 'react';
+import { store } from '../lib/store';
 import { SYNC_NOW_EVENT } from '../utils/syncNow';
 import type { Hit6Entry, SyncStatus } from '../types';
 import { pullUserPrefs, pushHit6 } from '../lib/sync';
@@ -19,7 +20,7 @@ interface Stored {
 
 function load(): Stored {
   try {
-    const raw = localStorage.getItem(KEY);
+    const raw = store.getItem(KEY);
     if (!raw) return { items: [], updatedAt: new Date(0).toISOString() };
     const parsed = JSON.parse(raw);
     if (!parsed || !Array.isArray(parsed.items)) return { items: [], updatedAt: new Date(0).toISOString() };
@@ -31,7 +32,7 @@ function load(): Stored {
 
 function save(items: Hit6Entry[]): Stored {
   const next = { items, updatedAt: new Date().toISOString() };
-  localStorage.setItem(KEY, JSON.stringify(next));
+  store.setItem(KEY, JSON.stringify(next));
   return next;
 }
 
@@ -47,7 +48,7 @@ function save(items: Hit6Entry[]): Stored {
  */
 export function useHit6(userId: string | null) {
   const [entries, setEntries] = useState<Hit6Entry[]>(() => load().items);
-  const [dismissedAt, setDismissedAt] = useState<string | null>(() => localStorage.getItem(DISMISS_KEY));
+  const [dismissedAt, setDismissedAt] = useState<string | null>(() => store.getItem(DISMISS_KEY));
   const [syncStatus, setSyncStatus] = useState<SyncStatus>('idle');
   const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
   const syncingRef = useRef(false);
@@ -80,7 +81,7 @@ export function useHit6(userId: string | null) {
       const remoteAt = remote?.hit6_updated_at ?? null;
 
       if (remoteItems && remoteAt && remoteAt > local.updatedAt) {
-        localStorage.setItem(KEY, JSON.stringify({ items: remoteItems, updatedAt: remoteAt }));
+        store.setItem(KEY, JSON.stringify({ items: remoteItems, updatedAt: remoteAt }));
         setEntries(remoteItems);
       } else if (local.items.length > 0 || remoteItems) {
         await pushHit6(local.items, local.updatedAt, uid);
@@ -131,7 +132,7 @@ export function useHit6(userId: string | null) {
   /** Clear the Today card for this cycle. See hit6Due for why it persists. */
   const dismissHit6 = useCallback(() => {
     const at = new Date().toISOString();
-    localStorage.setItem(DISMISS_KEY, at);
+    store.setItem(DISMISS_KEY, at);
     setDismissedAt(at);
   }, []);
 

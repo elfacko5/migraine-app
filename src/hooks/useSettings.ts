@@ -1,4 +1,5 @@
 import { useState, useCallback, useEffect } from 'react';
+import { store } from '../lib/store';
 
 export type TextScale = 'xs' | 'sm' | 'md' | 'lg' | 'xl';
 export type Theme = 'dark' | 'light';
@@ -51,17 +52,17 @@ function applyFont(font: FontChoice) {
 }
 
 function loadFlag(key: string): boolean {
-  try { return localStorage.getItem(key) === 'true'; } catch { return false; }
+  try { return store.getItem(key) === 'true'; } catch { return false; }
 }
 
 function loadFont(): FontChoice {
-  try { if (localStorage.getItem(FONT_KEY) === 'atkinson') return 'atkinson'; } catch { /* ignore */ }
+  try { if (store.getItem(FONT_KEY) === 'atkinson') return 'atkinson'; } catch { /* ignore */ }
   return 'lexend';
 }
 
 function loadScale(): TextScale {
   try {
-    const raw = localStorage.getItem(SCALE_KEY);
+    const raw = store.getItem(SCALE_KEY);
     if (raw && (VALID as string[]).includes(raw)) return raw as TextScale;
   } catch { /* ignore */ }
   return 'md';
@@ -81,17 +82,17 @@ function applyTheme(attackMode: boolean, theme: Theme) {
 }
 
 function loadAttackMode(): boolean {
-  try { return localStorage.getItem(ATTACK_MODE_KEY) === 'true'; } catch { return false; }
+  try { return store.getItem(ATTACK_MODE_KEY) === 'true'; } catch { return false; }
 }
 
 function loadTheme(): Theme {
-  try { if (localStorage.getItem(THEME_KEY) === 'light') return 'light'; } catch { /* ignore */ }
+  try { if (store.getItem(THEME_KEY) === 'light') return 'light'; } catch { /* ignore */ }
   return 'dark';
 }
 
 function loadBrightness(): number {
   try {
-    const raw = localStorage.getItem(BRIGHTNESS_KEY);
+    const raw = store.getItem(BRIGHTNESS_KEY);
     if (raw !== null) {
       const n = parseFloat(raw);
       if (!isNaN(n) && n >= 0 && n <= 0.8) return n;
@@ -157,42 +158,42 @@ export function useSettings() {
 
   const setTextScale = useCallback((scale: TextScale) => {
     applyScale(scale, systemText);
-    try { localStorage.setItem(SCALE_KEY, scale); } catch { /* ignore */ }
+    try { store.setItem(SCALE_KEY, scale); } catch { /* ignore */ }
     setTextScaleState(scale);
   }, [systemText]);
 
   const setSystemText = useCallback((on: boolean) => {
     applyScale(textScale, on);
-    try { localStorage.setItem(SYSTEM_TEXT_KEY, String(on)); } catch { /* ignore */ }
+    try { store.setItem(SYSTEM_TEXT_KEY, String(on)); } catch { /* ignore */ }
     setSystemTextState(on);
   }, [textScale]);
 
   const setFont = useCallback((next: FontChoice) => {
     applyFont(next);
-    try { localStorage.setItem(FONT_KEY, next); } catch { /* ignore */ }
+    try { store.setItem(FONT_KEY, next); } catch { /* ignore */ }
     setFontState(next);
   }, []);
 
   const setAttackModeAuto = useCallback((on: boolean) => {
-    try { localStorage.setItem(ATTACK_AUTO_KEY, String(on)); } catch { /* ignore */ }
+    try { store.setItem(ATTACK_AUTO_KEY, String(on)); } catch { /* ignore */ }
     setAttackModeAutoState(on);
   }, []);
 
   const setBrightness = useCallback((value: number) => {
     const clamped = Math.max(0, Math.min(0.8, value));
-    try { localStorage.setItem(BRIGHTNESS_KEY, String(clamped)); } catch { /* ignore */ }
+    try { store.setItem(BRIGHTNESS_KEY, String(clamped)); } catch { /* ignore */ }
     setBrightnessState(clamped);
   }, []);
 
   const setTheme = useCallback((next: Theme) => {
     applyTheme(attackMode, next);
-    try { localStorage.setItem(THEME_KEY, next); } catch { /* ignore */ }
+    try { store.setItem(THEME_KEY, next); } catch { /* ignore */ }
     setThemeState(next);
   }, [attackMode]);
 
   const setAttackMode = useCallback((on: boolean) => {
     applyTheme(on, theme);
-    try { localStorage.setItem(ATTACK_MODE_KEY, String(on)); } catch { /* ignore */ }
+    try { store.setItem(ATTACK_MODE_KEY, String(on)); } catch { /* ignore */ }
     setAttackModeState(on);
   }, [theme]);
 

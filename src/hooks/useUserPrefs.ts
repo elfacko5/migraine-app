@@ -1,4 +1,5 @@
 import { useState, useCallback, useEffect, useRef } from 'react';
+import { store } from '../lib/store';
 import { SYNC_NOW_EVENT } from '../utils/syncNow';
 import type { NotificationConfig, SyncStatus } from '../types';
 import { DEFAULT_NOTIFICATION_CONFIG } from '../utils/notifications';
@@ -60,7 +61,7 @@ const prune = pruneRetired;
 
 function loadList(key: string, defaults: string[]): string[] {
   try {
-    const raw = localStorage.getItem(key);
+    const raw = store.getItem(key);
     if (!raw) return defaults;
     const stored = JSON.parse(raw);
     if (!Array.isArray(stored)) return defaults;
@@ -74,7 +75,7 @@ function loadList(key: string, defaults: string[]): string[] {
 
 function loadNotifDefault(): NotificationConfig {
   try {
-    const raw = localStorage.getItem('hd_notification_default');
+    const raw = store.getItem('hd_notification_default');
     return raw ? JSON.parse(raw) : DEFAULT_NOTIFICATION_CONFIG;
   } catch { return DEFAULT_NOTIFICATION_CONFIG; }
 }
@@ -99,22 +100,22 @@ export function useUserPrefs(userId: string | null) {
   const syncingRef = useRef(false);
 
   const setTriggers = useCallback((next: string[]) => {
-    localStorage.setItem('hd_triggers', JSON.stringify(next));
+    store.setItem('hd_triggers', JSON.stringify(next));
     setTriggersState(next);
   }, []);
 
   const setSymptoms = useCallback((next: string[]) => {
-    localStorage.setItem('hd_symptoms', JSON.stringify(next));
+    store.setItem('hd_symptoms', JSON.stringify(next));
     setSymptomsState(next);
   }, []);
 
   const setReliefs = useCallback((next: string[]) => {
-    localStorage.setItem('hd_reliefs', JSON.stringify(next));
+    store.setItem('hd_reliefs', JSON.stringify(next));
     setReliefsState(next);
   }, []);
 
   const setDefaultNotifConfig = useCallback((cfg: NotificationConfig) => {
-    localStorage.setItem('hd_notification_default', JSON.stringify(cfg));
+    store.setItem('hd_notification_default', JSON.stringify(cfg));
     setDefaultNotifConfigState(cfg);
   }, []);
 

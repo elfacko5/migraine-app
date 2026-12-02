@@ -1,4 +1,5 @@
 import { useState, useCallback, useEffect, useRef } from 'react';
+import { store } from '../lib/store';
 import { SYNC_NOW_EVENT } from '../utils/syncNow';
 import type { DeletedMedName, MedGuides, Medication, SyncStatus } from '../types';
 import { pullUserPrefs, pushMedications } from '../lib/sync';
@@ -16,7 +17,7 @@ const EMPTY = (): Stored => ({ items: [], guides: {}, deleted: [], updatedAt: ne
 // `guides: {}` — migration M2, read-time, nothing written back.
 function load(): Stored {
   try {
-    const raw = localStorage.getItem(KEY);
+    const raw = store.getItem(KEY);
     if (!raw) return EMPTY();
     const parsed = JSON.parse(raw);
     if (!parsed || !Array.isArray(parsed.items)) return EMPTY();
@@ -36,16 +37,16 @@ function load(): Stored {
 // migration, not an edit — so it neither wins nor loses a sync merge by being
 // run. See `utils/medMigrations.ts` for the rule and the marker.
 function migrate(stored: Stored): Stored {
-  const r = runM3(stored.items, stored.guides, localStorage);
+  const r = runM3(stored.items, stored.guides, store);
   if (!r.changed) return stored;
   const next = { ...stored, guides: r.guides };
-  try { localStorage.setItem(KEY, JSON.stringify(next)); } catch { /* the in-memory guides still apply */ }
+  try { store.setItem(KEY, JSON.stringify(next)); } catch { /* the in-memory guides still apply */ }
   return next;
 }
 
 function save(items: Medication[], guides: MedGuides, deleted: DeletedMedName[]): Stored {
   const next = { items, guides, deleted, updatedAt: new Date().toISOString() };
-  localStorage.setItem(KEY, JSON.stringify(next));
+  store.setItem(KEY, JSON.stringify(next));
   return next;
 }
 
@@ -117,9 +118,9 @@ export function useMedications(userId: string | null) {
         // **Not when the remote row wrote the guides itself** (a set, or a
         // deliberate clear to `{}`): M3 is done for this library, and running
         // it would refill a cleared guide from stale per-medicine limits.
-        if (merge.guidesFromRemote) markM3Done(localStorage);
+        if (merge.guidesFromRemote) markM3Done(store);
         const adopted = merge.guidesFromRemote ? merge.stored : migrate(merge.stored);
-        localStorage.setItem(KEY, JSON.stringify(adopted));
+        store.setItem(KEY, JSON.stringify(adopted));
         setMedicationsState(adopted.items);
         setGuidesState(adopted.guides);
         setDeletedState(adopted.deleted ?? []);

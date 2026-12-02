@@ -1,4 +1,5 @@
 import { useState, useCallback, useEffect, useRef } from 'react';
+import { store } from '../lib/store';
 import { SYNC_NOW_EVENT } from '../utils/syncNow';
 import type { Attack, Snapshot, NotificationConfig, SyncStatus } from '../types';
 import { scheduleNotification, cancelNotification, nextDelay, firstDelay } from '../utils/notifications';
@@ -16,12 +17,12 @@ export interface SnapshotEntry {
 }
 
 function load(): Attack[] {
-  try { return JSON.parse(localStorage.getItem(KEY) ?? '[]'); }
+  try { return JSON.parse(store.getItem(KEY) ?? '[]'); }
   catch { return []; }
 }
 
 function persist(attacks: Attack[]) {
-  localStorage.setItem(KEY, JSON.stringify(attacks));
+  store.setItem(KEY, JSON.stringify(attacks));
 }
 
 // localStorage stays the source of truth for reads — it's instant and works
