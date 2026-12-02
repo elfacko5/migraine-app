@@ -5,7 +5,7 @@ import { RadioDot } from './RadioDot';
 import { TypeList } from './TypeList';
 import { ValueSheet } from './ValueSheet';
 import { TYPE_OPTIONS } from '../utils/medClasses';
-import { STANDARD_FORMS, DAY_STEPS, GAP_STEPS, QTY_STEPS, derivedDose, findDuplicate, medLabel, pluralUnit, unitForForm, unitText, parseStrength, sameMedName, sharedTypeForName, typeOfName, usualDoseExceedsMax } from '../utils/medResolve';
+import { STANDARD_FORMS, DAY_STEPS, GAP_STEPS, QTY_STEPS, derivedDose, findDuplicate, medLabel, pluralUnit, unitForForm, unitText, parseStrength, sameMedName, sharedTypeForName, typeOfName } from '../utils/medResolve';
 import { guideKeyOf } from '../utils/medGuardrails';
 import { guideLine } from '../utils/medGuideText';
 import { chipClass } from '../utils/chipStyles';
@@ -100,7 +100,6 @@ export function AddMedicationWizard({ library, guides, onAdd, onEditExisting, on
   const strengthNote = strength.trim() !== '' && !parsed;
 
   // ── step 3 ───────────────────────────────────────────────────────────────
-  const aboveMax = usualDoseExceedsMax(qty, maxPerDay);
   const guideKey = guideKeyOf(effectiveClass);
   const totalMg = (n: number) => (parsed ? `${Math.round(n * parsed.value * 100) / 100} ${parsed.unit}` : null);
 
@@ -242,9 +241,10 @@ export function AddMedicationWizard({ library, guides, onAdd, onEditExisting, on
               </p>
             )}
 
-            {aboveMax && (
-              <InlineNote tone="amber">{`Your usual dose (${qty}) is more than the max in 24 hours (${maxPerDay}). Check the leaflet.`}</InlineNote>
-            )}
+            {/* No "usual dose is more than the max" note (2026-12-02): it held
+                a dose against the person's limit and pointed them at the
+                leaflet, the same kind of dosing check removed from the log
+                flow. Edit medicine never had one. */}
           </>
         )}
       </div>

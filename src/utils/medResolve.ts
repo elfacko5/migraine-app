@@ -151,16 +151,6 @@ export function findDuplicate(
 }
 
 /**
- * Is the usual dose more units than the most the leaflet allows in 24 hours?
- * Only when both are set and positive: a missing limit says nothing. It is a
- * notice, never a block, and it is about the numbers typed in, not dosing.
- */
-export function usualDoseExceedsMax(quantity: number | null | undefined, maxPerDay: number | null | undefined): boolean {
-  if (typeof quantity !== 'number' || typeof maxPerDay !== 'number') return false;
-  return quantity > 0 && maxPerDay > 0 && quantity > maxPerDay;
-}
-
-/**
  * The type to pre-select on the add wizard's type step for a name that already
  * has entries: the class they all share, else `undefined` (select nothing).
  * "Entries disagree" and "no entry" and "entries untyped" all give `undefined`:

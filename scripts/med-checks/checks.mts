@@ -4,7 +4,7 @@
 // no network, no localStorage and no account.
 import assert from 'node:assert/strict';
 import type { Attack, Medication } from '../../src/types/index.ts';
-import { cleanDeleted, withDeleted, withoutDeleted, isDeletedName, doseCountOf, cleanGuides, daysTakenOf, formOf, isLogged, parseStrength, resolveDose, sameMedicine, sameMedName, withGuide, strengthNeedsCheck, seedFromDose, editMakesDuplicate, otherVersionsWithOtherType, unitForForm, findDuplicate, usualDoseExceedsMax, sharedTypeForName, sameStrengthText, stampMedId, stampSnapshot, typeOfName } from '../../src/utils/medResolve.ts';
+import { cleanDeleted, withDeleted, withoutDeleted, isDeletedName, doseCountOf, cleanGuides, daysTakenOf, formOf, isLogged, parseStrength, resolveDose, sameMedicine, sameMedName, withGuide, strengthNeedsCheck, seedFromDose, editMakesDuplicate, otherVersionsWithOtherType, unitForForm, findDuplicate, sharedTypeForName, sameStrengthText, stampMedId, stampSnapshot, typeOfName } from '../../src/utils/medResolve.ts';
 import { GUIDELINE, guideFor, guideKeyOf } from '../../src/utils/medGuardrails.ts';
 import { M3_MARKER_KEY, markM3Done, planM3, runM3 } from '../../src/utils/medMigrations.ts';
 
@@ -326,13 +326,6 @@ t('otherVersionsWithOtherType: same-name entries of another type, this one exclu
 t('findDuplicate returns the matching entry, else null', () => {
   assert.equal(findDuplicate({ name: 'Sumatriptan', strength: '50mg', form: 'Tablet', dose: '' }, [med('x', 'Other', '1mg'), S50])?.id, 's1');
   assert.equal(findDuplicate({ name: 'Sumatriptan', strength: '25mg', form: 'Tablet', dose: '' }, [S50]), null);
-});
-t('usualDoseExceedsMax: only when both are set and the dose is larger', () => {
-  assert.equal(usualDoseExceedsMax(3, 2), true);
-  assert.equal(usualDoseExceedsMax(2, 2), false);
-  assert.equal(usualDoseExceedsMax(2, undefined), false);
-  assert.equal(usualDoseExceedsMax(undefined, 2), false);
-  assert.equal(usualDoseExceedsMax(1, 0), false);
 });
 t('sharedTypeForName: the shared class, nothing when entries disagree or none exist', () => {
   const S100 = med('s2', 'Sumatriptan', '100mg', { class: 'triptan' });
