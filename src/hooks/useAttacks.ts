@@ -1,10 +1,8 @@
-import { useState, useCallback, useEffect, useRef } from 'react';
+import { useState, useCallback } from 'react';
 import { store } from '../lib/store';
-import { SYNC_NOW_EVENT } from '../utils/syncNow';
-import type { Attack, Snapshot, NotificationConfig, SyncStatus } from '../types';
+import type { Attack, Snapshot, NotificationConfig } from '../types';
 import { scheduleNotification, cancelNotification, nextDelay, firstDelay } from '../utils/notifications';
 import { findOngoing } from '../utils/ongoing';
-import { pullAttacks, pushAttacks, deleteAttackRemote } from '../lib/sync';
 
 const KEY = 'hd_attacks';
 
@@ -25,90 +23,15 @@ function persist(attacks: Attack[]) {
   store.setItem(KEY, JSON.stringify(attacks));
 }
 
-// localStorage stays the source of truth for reads — it's instant and works
-// offline. When signed in, every write also gets pushed to Supabase (best
-// effort; a failure there doesn't block or roll back the local write), and
-// we pull + merge remote data by comparing `updatedAt` per attack (last
-// write wins — true concurrent edits to the same attack from two devices at
-// once are not a case this app needs to handle well).
-export function useAttacks(userId: string | null) {
+// The store (`lib/store.ts`) is the only copy: on the phone a file in the
+// app's own folder, in the browser localStorage. Nothing leaves the device.
+export function useAttacks() {
   const [attacks, setAttacks] = useState<Attack[]>(load);
-  const [syncStatus, setSyncStatus] = useState<SyncStatus>('idle');
-  const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
-  const syncingRef = useRef(false);
 
   const commit = useCallback((next: Attack[]) => {
     persist(next);
     setAttacks(next);
   }, []);
-
-  // Wraps a fire-and-forget remote push so its outcome also feeds the
-  // Settings sync indicator, not just the console.
-  const trackPush = useCallback((p: Promise<void>) => {
-    setSyncStatus('syncing');
-    p.then(() => {
-      setSyncStatus('synced');
-      setLastSyncedAt(new Date().toISOString());
-    }).catch((err) => {
-      console.error('Attack sync failed:', err);
-      setSyncStatus('error');
-    });
-  }, []);
-
-  const sync = useCallback(async (uid: string) => {
-    if (syncingRef.current) return;
-    syncingRef.current = true;
-    setSyncStatus('syncing');
-    try {
-      const remote = await pullAttacks();
-      const local = load();
-      const merged = new Map<number, Attack>(local.map((a) => [a.id, a]));
-      for (const r of remote) {
-        const l = merged.get(r.id);
-        if (!l || (r.updatedAt ?? '') > (l.updatedAt ?? '')) merged.set(r.id, r);
-      }
-      const mergedList = [...merged.values()].sort((a, b) => b.id - a.id);
-      commit(mergedList);
-
-      const remoteById = new Map(remote.map((r) => [r.id, r]));
-      const toPush = mergedList.filter((a) => {
-        const r = remoteById.get(a.id);
-        return !r || (a.updatedAt ?? '') > (r.updatedAt ?? '');
-      });
-      if (toPush.length) await pushAttacks(toPush, uid);
-      setSyncStatus('synced');
-      setLastSyncedAt(new Date().toISOString());
-    } catch (err) {
-      console.error('Attack sync failed:', err);
-      setSyncStatus('error');
-    } finally {
-      syncingRef.current = false;
-    }
-  }, [commit]);
-
-  // Sync on mount/sign-in, and again whenever the app is foregrounded — iOS
-  // often keeps a backgrounded PWA's page alive in memory rather than
-  // reloading it when reopened, so re-checking on visibility/focus is the
-  // only way it picks up changes made on other devices meanwhile.
-  useEffect(() => {
-    if (!userId) return;
-    // this is the sync-on-mount pattern the three data hooks share: `sync()`
-    // is a subscription to an external system (Supabase), not derived state,
-    // and it has to run on mount *and* on every foreground because iOS keeps
-    // a backgrounded PWA's page alive rather than reloading it.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    sync(userId);
-    const onVisible = () => { if (document.visibilityState === 'visible') sync(userId); };
-    document.addEventListener('visibilitychange', onVisible);
-    window.addEventListener('focus', onVisible);
-    const onRequest = () => sync(userId);
-    window.addEventListener(SYNC_NOW_EVENT, onRequest);
-    return () => {
-      document.removeEventListener('visibilitychange', onVisible);
-      window.removeEventListener('focus', onVisible);
-      window.removeEventListener(SYNC_NOW_EVENT, onRequest);
-    };
-  }, [userId, sync]);
 
   const startAttack = useCallback((
     snapshot: Omit<Snapshot, 'source'>,
@@ -158,9 +81,8 @@ export function useAttacks(userId: string | null) {
       // (`firstDelay`, shared with the saved toast).
       scheduleNotification(attack, firstDelay(attack));
     }
-    if (userId) trackPush(pushAttacks([attack], userId));
     return attack;
-  }, [attacks, commit, userId, trackPush]);
+  }, [attacks, commit]);
 
   // Applies several readings in one commit. Draining the pending-notification
   // queue can carry more than one "no change" answer — a reminder chain
@@ -213,9 +135,8 @@ export function useAttacks(userId: string | null) {
       scheduleNotification(attack, nextDelay(attack));
     }
 
-    if (touched.length && userId) trackPush(pushAttacks(touched, userId));
     return touched;
-  }, [attacks, commit, userId, trackPush]);
+  }, [attacks, commit]);
 
   const addSnapshot = useCallback((
     attackId: number,
@@ -248,12 +169,11 @@ export function useAttacks(userId: string | null) {
     painQuality?: string[],
   ) => {
     const end = time ?? new Date().toISOString();
-    let updated: Attack | undefined;
     commit(attacks.map((a) => {
       if (a.id !== attackId) return a;
       // Only written when answered — an unanswered question must not land in
       // the record as "no impact".
-      updated = {
+      return {
         ...a,
         ...(extraSnapshots.length ? {
           snapshots: [...a.snapshots, ...extraSnapshots.map((s) => ({ ...s, source: 'manual' as const }))]
@@ -271,11 +191,9 @@ export function useAttacks(userId: string | null) {
         ...(painQuality !== undefined ? { painQuality } : {}),
         updatedAt: new Date().toISOString(),
       };
-      return updated;
     }));
     cancelNotification(attackId);
-    if (updated && userId) trackPush(pushAttacks([updated], userId));
-  }, [attacks, commit, userId, trackPush]);
+  }, [attacks, commit]);
 
   /**
    * Attack-level metadata on an existing record — the "Edit details" path.
@@ -314,14 +232,10 @@ export function useAttacks(userId: string | null) {
     const fullPatch = patch.end !== undefined && !('endUnknown' in patch)
       ? { ...patch, endUnknown: false }
       : patch;
-    let updated: Attack | undefined;
-    commit(attacks.map((a) => {
-      if (a.id !== attackId) return a;
-      updated = { ...a, ...fullPatch, updatedAt: new Date().toISOString() };
-      return updated;
-    }));
-    if (updated && userId) trackPush(pushAttacks([updated], userId));
-  }, [attacks, commit, userId, trackPush]);
+    commit(attacks.map((a) => (
+      a.id !== attackId ? a : { ...a, ...fullPatch, updatedAt: new Date().toISOString() }
+    )));
+  }, [attacks, commit]);
 
   /**
    * Symptoms or reliefs remembered after an attack ended. **Appended, never
@@ -335,30 +249,26 @@ export function useAttacks(userId: string | null) {
     details: { symptoms: string[]; reliefs: string[] },
   ) => {
     if (details.symptoms.length === 0 && details.reliefs.length === 0) return;
-    let updated: Attack | undefined;
     commit(attacks.map((a) => {
       if (a.id !== attackId || !a.end) return a;
       const added: Snapshot = {
         time: new Date(a.end).toISOString(), areas: {}, symptoms: details.symptoms, reliefs: details.reliefs,
         medication: null, note: null, source: 'manual', addedLater: true,
       };
-      updated = {
+      return {
         ...a,
         snapshots: [...a.snapshots, added].sort((x, y) => x.time.localeCompare(y.time)),
         updatedAt: new Date().toISOString(),
       };
-      return updated;
     }));
-    if (updated && userId) trackPush(pushAttacks([updated], userId));
-  }, [attacks, commit, userId, trackPush]);
+  }, [attacks, commit]);
 
   const deleteAttack = useCallback((attackId: number) => {
     cancelNotification(attackId);
     commit(attacks.filter((a) => a.id !== attackId));
-    if (userId) trackPush(deleteAttackRemote(attackId));
-  }, [attacks, commit, userId, trackPush]);
+  }, [attacks, commit]);
 
   const ongoingAttack = findOngoing(attacks);
 
-  return { attacks, ongoingAttack, startAttack, addSnapshot, addSnapshots, endAttack, updateAttackDetails, addLaterDetails, deleteAttack, syncStatus, lastSyncedAt };
+  return { attacks, ongoingAttack, startAttack, addSnapshot, addSnapshots, endAttack, updateAttackDetails, addLaterDetails, deleteAttack };
 }

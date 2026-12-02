@@ -92,7 +92,7 @@ export function LiveAttackForm({ recentMeds, medications = [], attacks = [], def
   const startInputRef = useRef<DateTimeFieldHandle>(null);
   // The save awaits the notification permission prompt before the sheet
   // closes, so a second tap (footer or the discard dialog's Save) could
-  // otherwise start a second attack, and both could reach Supabase.
+  // otherwise start a second attack.
   const submittedRef = useRef(false);
 
   // Not on the first render: a voice draft opens on "Pick a time" already,

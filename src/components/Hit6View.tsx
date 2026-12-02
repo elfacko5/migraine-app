@@ -12,9 +12,6 @@ import { formatDateShort } from '../utils/format';
 
 interface Props {
   entries: Hit6Entry[];
-  /** Signed in: the entry also syncs to their own account, so "sent nowhere"
-   *  would be untrue — the privacy row says so instead. */
-  signedIn: boolean;
   onSubmit: (answers: number[]) => void;
   onDelete: (id: string) => void;
   onClose: () => void;
@@ -50,8 +47,7 @@ const pct = (score: number) => ((score - HIT6_MIN) / SPAN) * 100;
  *   (enters from the right); an X there says two things at once. On the
  *   questions the chevron steps back a question, as the board's own back
  *   circle does; the way out is back past the intro.
- * - **"Sent nowhere" only when it's true.** Signed in, the entry syncs to
- *   their own account; the row says so.
+ * - **"Sent nowhere" is true**: the diary never leaves the phone.
  * - **The doctor line is unconditional.** The board's "worth showing your
  *   doctor if it's high or climbing" has the app judging when a score
  *   warrants care — the interpretive step `decisions.md`'s MDR note warns
@@ -60,7 +56,7 @@ const pct = (score: number) => ((score - HIT6_MIN) / SPAN) * 100;
  * - **Earlier answers stay listed on the intro**, with Delete — the board has
  *   no history, but the footnote promises deleting is possible.
  */
-export function Hit6View({ entries, signedIn, onSubmit, onDelete, onClose }: Props) {
+export function Hit6View({ entries, onSubmit, onDelete, onClose }: Props) {
   // 'intro' → 0..5 → 'done'
   const [stage, setStage] = useState<'intro' | number | 'done'>('intro');
   const [answers, setAnswers] = useState<(number | null)[]>(() => HIT6_QUESTIONS.map(() => null));
@@ -199,7 +195,7 @@ export function Hit6View({ entries, signedIn, onSubmit, onDelete, onClose }: Pro
           <IntroRow
             icon={<LockGlyph />}
             title="Only you see it"
-            detail={signedIn ? 'Saved in your diary and your own account' : 'Saved in your diary, sent nowhere'}
+            detail="Saved in your diary, sent nowhere"
           />
           <IntroRow icon={<CalendarGlyph />} title="Every few weeks" detail="The questions ask about a 4-week window" />
         </ul>

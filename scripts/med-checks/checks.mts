@@ -1,5 +1,5 @@
-// Checks for 0a of the medication flows: the merge, the sync row, the read-time
-// migrations and the dose-resolution rule. No runner exists in this repo, so
+// Checks for the medication flows: the read-time migrations, the
+// dose-resolution rule and the library edits. No runner exists in this repo, so
 // this is a plain script: `npm run med-checks` (tsx + node:assert). It touches
 // no network, no localStorage and no account.
 import assert from 'node:assert/strict';
@@ -7,7 +7,6 @@ import type { Attack, Medication } from '../../src/types/index.ts';
 import { cleanDeleted, withDeleted, withoutDeleted, isDeletedName, doseCountOf, cleanGuides, daysTakenOf, formOf, isLogged, parseStrength, resolveDose, sameMedicine, sameMedName, withGuide, strengthNeedsCheck, seedFromDose, editMakesDuplicate, otherVersionsWithOtherType, unitForForm, findDuplicate, usualDoseExceedsMax, sharedTypeForName, sameStrengthText, stampMedId, stampSnapshot, typeOfName } from '../../src/utils/medResolve.ts';
 import { GUIDELINE, guideFor, guideKeyOf } from '../../src/utils/medGuardrails.ts';
 import { M3_MARKER_KEY, markM3Done, planM3, runM3 } from '../../src/utils/medMigrations.ts';
-import { deletedForPush, guidesForPush, medicationsUpsertRow, mergeMedicationPrefs, type StoredMedications } from '../../src/utils/medPrefsMerge.ts';
 
 let n = 0;
 const t = (name: string, fn: () => void) => { fn(); n++; console.log(`ok  ${name}`); };
@@ -15,86 +14,13 @@ const t = (name: string, fn: () => void) => { fn(); n++; console.log(`ok  ${name
 const med = (id: string, name: string, dose: string, extra: Partial<Medication> = {}): Medication =>
   ({ id, name, dose, kind: 'acute', createdAt: '2026-01-01T00:00:00Z', ...extra });
 
-// ── merge ──────────────────────────────────────────────────────────────────
 const A = med('a', 'Sumatriptan', '50mg');
-const local = (updatedAt: string, guides = {}, items = [A]): StoredMedications => ({ items, guides, updatedAt });
 
-t('remote newer, with guides: adopt remote guides', () => {
-  const m = mergeMedicationPrefs(local('2026-02-01T00:00:00Z', { triptan: 8 }), {
-    medications: [A], medications_updated_at: '2026-03-01T00:00:00Z', medication_guides: { triptan: 12, any: 9 },
-  });
-  assert.equal(m.kind, 'adopt-remote');
-  if (m.kind === 'adopt-remote') {
-    assert.deepEqual(m.stored.guides, { triptan: 12, any: 9 });
-    assert.equal(m.stored.updatedAt, '2026-03-01T00:00:00Z');
-  }
-});
-t('remote newer, written by an older client (no guides): keep local guides', () => {
-  const m = mergeMedicationPrefs(local('2026-02-01T00:00:00Z', { triptan: 8 }), {
-    medications: [A], medications_updated_at: '2026-03-01T00:00:00Z',
-  });
-  assert.equal(m.kind, 'adopt-remote');
-  if (m.kind === 'adopt-remote') assert.deepEqual(m.stored.guides, { triptan: 8 });
-});
-t('remote newer, guides column is junk: cleaned away, local kept', () => {
-  const m = mergeMedicationPrefs(local('2026-02-01T00:00:00Z', { simple: 14 }), {
-    medications: [A], medications_updated_at: '2026-03-01T00:00:00Z',
-    medication_guides: { triptan: -1, foo: 3, any: '10', simple: 0 },
-  });
-  assert.equal(m.kind, 'adopt-remote');
-  if (m.kind === 'adopt-remote') assert.deepEqual(m.stored.guides, { simple: 14 });
-});
-t('adopt-remote says whether the guides came from the remote (so M3 is not run over a clear)', () => {
-  const at = '2026-03-01T00:00:00Z';
-  const flag = (g: unknown) => {
-    const m = mergeMedicationPrefs(local('2026-02-01T00:00:00Z', { triptan: 8 }), { medications: [A], medications_updated_at: at, ...(g === undefined ? {} : { medication_guides: g }) });
-    return m.kind === 'adopt-remote' ? m.guidesFromRemote : 'not adopted';
-  };
-  assert.equal(flag({}), true);                 // a deliberate clear
-  assert.equal(flag({ triptan: 12 }), true);
-  assert.equal(flag(undefined), false);         // older client: M3 may still run
-  assert.equal(flag({ triptan: -1 }), false);   // junk: local kept, nothing from the remote
-});
+// ── M3 marker ──────────────────────────────────────────────────────────────
 t('markM3Done sets the marker without running M3', () => {
   const store = new Map<string, string>();
   markM3Done({ setItem: (k: string, v: string) => { store.set(k, v); } });
   assert.equal(store.get(M3_MARKER_KEY), '1');
-});
-t('local newer: push local', () => {
-  const m = mergeMedicationPrefs(local('2026-04-01T00:00:00Z'), { medications: [A], medications_updated_at: '2026-03-01T00:00:00Z' });
-  assert.equal(m.kind, 'push-local');
-});
-t('equal stamps: push local (unchanged behaviour)', () => {
-  const m = mergeMedicationPrefs(local('2026-03-01T00:00:00Z'), { medications: [A], medications_updated_at: '2026-03-01T00:00:00Z' });
-  assert.equal(m.kind, 'push-local');
-});
-t('no remote row, local has items: push local', () => {
-  assert.equal(mergeMedicationPrefs(local('2026-03-01T00:00:00Z'), null).kind, 'push-local');
-});
-t('no remote row, empty local: nothing', () => {
-  assert.equal(mergeMedicationPrefs(local('1970-01-01T00:00:00.000Z', {}, []), null).kind, 'nothing');
-});
-t('remote row exists but has no medications, empty local: nothing', () => {
-  assert.equal(mergeMedicationPrefs(local('1970-01-01T00:00:00.000Z', {}, []), { medications: null, medications_updated_at: null }).kind, 'nothing');
-});
-t('remote older: push local, remote guides never read', () => {
-  const m = mergeMedicationPrefs(local('2026-04-01T00:00:00Z', { triptan: 8 }), {
-    medications: [A], medications_updated_at: '2026-03-01T00:00:00Z', medication_guides: { triptan: 99 },
-  });
-  assert.equal(m.kind, 'push-local');
-});
-
-// ── the row that is pushed ─────────────────────────────────────────────────
-t('guidesForPush: empty means omit, never {}', () => {
-  assert.equal(guidesForPush({}), undefined);
-  assert.deepEqual(guidesForPush({ triptan: 8 }), { triptan: 8 });
-});
-t('upsert row: no medication_guides column unless guides are given (safe before the alter table)', () => {
-  const without = medicationsUpsertRow([A], 'T', 'u', undefined, 'N');
-  assert.deepEqual(Object.keys(without).sort(), ['medications', 'medications_updated_at', 'updated_at', 'user_id']);
-  const withG = medicationsUpsertRow([A], 'T', 'u', { any: 10 }, 'N');
-  assert.deepEqual(withG.medication_guides, { any: 10 });
-  assert.equal(withG.medications_updated_at, 'T');
 });
 
 // ── M1 / M2, read-time ─────────────────────────────────────────────────────
@@ -316,75 +242,6 @@ t('M3: nothing below a guideline writes nothing but marks M3 done (provided the 
   assert.deepEqual([r.changed, st.has(M3_MARKER_KEY)], [false, true]);
 });
 
-// ── 0b: the merge tells a missing column from an explicit {} ──────────────
-const L = (updatedAt: string, guides: Record<string, number>): StoredMedications => ({ items: [A], guides, updatedAt });
-const R = (updatedAt: string, guides?: unknown) => ({ medications: [A], medications_updated_at: updatedAt, ...(guides === undefined ? {} : { medication_guides: guides }) });
-const guidesAfter = (m: ReturnType<typeof mergeMedicationPrefs>) => (m.kind === 'adopt-remote' ? m.stored.guides : 'not adopted');
-t('merge: remote newer with explicit {} and local guides → adopts {} (the clear propagates)', () => {
-  assert.deepEqual(guidesAfter(mergeMedicationPrefs(L('2026-02-01T00:00:00Z', { triptan: 6 }), R('2026-03-01T00:00:00Z', {}))), {});
-});
-t('merge: remote newer with null → keeps local guides', () => {
-  assert.deepEqual(guidesAfter(mergeMedicationPrefs(L('2026-02-01T00:00:00Z', { triptan: 6 }), R('2026-03-01T00:00:00Z', null))), { triptan: 6 });
-});
-t('merge: remote newer with the column absent → keeps local guides', () => {
-  assert.deepEqual(guidesAfter(mergeMedicationPrefs(L('2026-02-01T00:00:00Z', { triptan: 6 }), R('2026-03-01T00:00:00Z'))), { triptan: 6 });
-});
-t('merge: remote newer with a MIXED object (one valid key, one junk) → keeps local guides whole', () => {
-  assert.deepEqual(guidesAfter(mergeMedicationPrefs(L('2026-02-01T00:00:00Z', { triptan: 6 }), R('2026-03-01T00:00:00Z', { triptan: 7, any: 'x' }))), { triptan: 6 });
-  assert.deepEqual(guidesAfter(mergeMedicationPrefs(L('2026-02-01T00:00:00Z', { triptan: 6 }), R('2026-03-01T00:00:00Z', { triptan: 'abc' }))), { triptan: 6 });
-  assert.deepEqual(guidesAfter(mergeMedicationPrefs(L('2026-02-01T00:00:00Z', { triptan: 6 }), R('2026-03-01T00:00:00Z', { triptan: 7, futureKey: 3 }))), { triptan: 6 });
-});
-t('merge: remote newer { triptan: 7.5 } over local { triptan: 6 } → keeps { triptan: 6 } (a decimal is not a valid guide)', () => {
-  assert.deepEqual(guidesAfter(mergeMedicationPrefs(L('2026-02-01T00:00:00Z', { triptan: 6 }), R('2026-03-01T00:00:00Z', { triptan: 7.5 }))), { triptan: 6 });
-  assert.deepEqual(cleanGuides({ triptan: 7.5, simple: 12 }), { simple: 12 });
-});
-t('merge: remote newer with an object whose every key is valid → adopted', () => {
-  assert.deepEqual(guidesAfter(mergeMedicationPrefs(L('2026-02-01T00:00:00Z', { triptan: 6 }), R('2026-03-01T00:00:00Z', { triptan: 7, any: 9 }))), { triptan: 7, any: 9 });
-});
-t('merge: remote newer with a non-object value → treated as missing, keeps local guides', () => {
-  assert.deepEqual(guidesAfter(mergeMedicationPrefs(L('2026-02-01T00:00:00Z', { triptan: 6 }), R('2026-03-01T00:00:00Z', 'junk'))), { triptan: 6 });
-});
-t('push rule: remote older with {} and local guides non-empty → local wins and the push sends the local guides', () => {
-  const m = mergeMedicationPrefs(L('2026-03-01T00:00:00Z', { triptan: 6 }), R('2026-02-01T00:00:00Z', {}));
-  assert.equal(m.kind, 'push-local');
-  if (m.kind === 'push-local') assert.deepEqual(guidesForPush({ triptan: 6 }, m.remoteHadGuides), { triptan: 6 });
-});
-t('push rule: remote older with {} and local empty → local wins and the column is omitted', () => {
-  const m = mergeMedicationPrefs(L('2026-03-01T00:00:00Z', {}), R('2026-02-01T00:00:00Z', {}));
-  assert.equal(m.kind, 'push-local');
-  if (m.kind === 'push-local') assert.equal(guidesForPush({}, m.remoteHadGuides), undefined);
-});
-t('push rule: local empty and the remote row last pulled had guides → an explicit {} is sent', () => {
-  const m = mergeMedicationPrefs(L('2026-03-01T00:00:00Z', {}), R('2026-02-01T00:00:00Z', { triptan: 6 }));
-  assert.equal(m.kind, 'push-local');
-  if (m.kind === 'push-local') assert.deepEqual(guidesForPush({}, m.remoteHadGuides), {});
-});
-t('push rule: a remote row without the column (no alter table, or an older client) never gets one', () => {
-  const m = mergeMedicationPrefs(L('2026-03-01T00:00:00Z', {}), R('2026-02-01T00:00:00Z'));
-  if (m.kind === 'push-local') assert.equal(guidesForPush({}, m.remoteHadGuides), undefined);
-  assert.equal(m.kind, 'push-local');
-});
-t('push rule: a clear whose push failed is retried by the next sync from the pulled row (same answer twice)', () => {
-  const remote = R('2026-02-01T00:00:00Z', { triptan: 6 });
-  const first = mergeMedicationPrefs(L('2026-03-01T00:00:00Z', {}), remote);
-  const second = mergeMedicationPrefs(L('2026-03-01T00:00:00Z', {}), remote);   // the first push threw; nothing was recorded
-  assert.deepEqual(first, second);
-  if (second.kind === 'push-local') assert.deepEqual(guidesForPush({}, second.remoteHadGuides), {});
-});
-t('two devices: A clears and pushes {}; B pulls it, ends with empty guides and does not push its old ones back', () => {
-  // A (guides cleared, newer) → remote row after A's push
-  const remoteAfterA = { medications: [A], medications_updated_at: '2026-03-01T00:00:00Z', medication_guides: guidesForPush({}, true) };
-  assert.deepEqual(remoteAfterA.medication_guides, {});
-  // B still holds the old guides under the older stamp
-  const b = mergeMedicationPrefs(L('2026-02-01T00:00:00Z', { triptan: 6 }), remoteAfterA);
-  assert.equal(b.kind, 'adopt-remote');                       // adopts, so no push of its own
-  assert.deepEqual(guidesAfter(b), {});
-  // and a sync straight after, from B's now-adopted state, sends nothing new
-  const again = mergeMedicationPrefs({ items: [A], guides: {}, updatedAt: '2026-03-01T00:00:00Z' }, remoteAfterA);
-  assert.equal(again.kind, 'push-local');
-  if (again.kind === 'push-local') assert.equal(guidesForPush({}, again.remoteHadGuides), undefined);
-});
-
 // ── add wizard (commit 1) ──────────────────────────────────────────────────
 const S50 = med('s1', 'Sumatriptan', '50mg', { strength: '50mg', form: 'Tablet', class: 'triptan' });
 t('sameMedicine: name case and spaces, "50 mg" vs "50mg" are the same', () => {
@@ -511,28 +368,6 @@ t('doseCountOf: the doses that belong to this medicine alone', () => {
   const attacks = [{ id: 1, end: null, triggers: [], notificationConfig: { enabled: false, interval: 60 }, snapshots: [snap('2026-11-01T08:00:00Z', '500mg'), snap('2026-11-02T08:00:00Z', '250mg'), snap('2026-11-03T08:00:00Z', '1 tablet', 'b')] }] as unknown as Attack[];
   assert.equal(doseCountOf(a1, [a1, a2], attacks), 1);
   assert.equal(doseCountOf(a2, [a1, a2], attacks), 2);
-});
-t('merge: remote deleted names are adopted when newer, a clear included; junk or missing keeps local', () => {
-  const at = '2026-03-01T00:00:00Z';
-  const base = (d?: unknown) => mergeMedicationPrefs({ items: [A], guides: {}, deleted: [DEL('Old')], updatedAt: '2026-02-01T00:00:00Z' }, { medications: [A], medications_updated_at: at, ...(d === undefined ? {} : { medication_deleted: d }) });
-  const names = (m: ReturnType<typeof base>) => (m.kind === 'adopt-remote' ? (m.stored.deleted ?? []).map((x) => x.name) : 'not adopted');
-  assert.deepEqual(names(base([DEL('Sumatriptan')])), ['Sumatriptan']);
-  assert.deepEqual(names(base([])), []);                 // a clear (a re-add on the other device)
-  assert.deepEqual(names(base(undefined)), ['Old']);     // an older client: keep local
-  assert.deepEqual(names(base([DEL('X'), { name: 7 }])), ['Old']);   // junk entry: keep local whole
-  assert.deepEqual(names(base('nope')), ['Old']);
-  const flag = (d?: unknown) => { const m = base(d); return m.kind === 'adopt-remote' ? m.deletedFromRemote : 'not adopted'; };
-  assert.equal(flag([]), true); assert.equal(flag(undefined), false); assert.equal(flag([{ name: 7 }]), false);
-});
-t('push rule for deleted names: send when there are some, an explicit [] only to clear what the remote held, else omit', () => {
-  assert.deepEqual(deletedForPush([DEL('Sumatriptan')], false), [DEL('Sumatriptan')]);
-  assert.deepEqual(deletedForPush([], true), []);
-  assert.equal(deletedForPush([], false), undefined);
-  const row = medicationsUpsertRow([A], '2026-03-01T00:00:00Z', 'u', undefined, 'now', deletedForPush([], false));
-  assert.equal('medication_deleted' in row, false);
-  assert.deepEqual((medicationsUpsertRow([A], '2026-03-01T00:00:00Z', 'u', undefined, 'now', [DEL('Sumatriptan')]) as Record<string, unknown>).medication_deleted, [DEL('Sumatriptan')]);
-  const m = mergeMedicationPrefs({ items: [A], guides: {}, updatedAt: '2026-03-01T00:00:00Z' }, { medications: [A], medications_updated_at: '2026-02-01T00:00:00Z', medication_deleted: [DEL('Sumatriptan')] });
-  assert.equal(m.kind === 'push-local' && m.remoteHadDeleted, true);
 });
 
 console.log(`\n${n} checks passed`);

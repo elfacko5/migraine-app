@@ -44,28 +44,13 @@ const glyph = (children: ReactNode) => (
   </svg>
 );
 
-// Lucide `file-warning`, `cloud-off`, `user-x`, `refresh-cw-off` — UI
+// Lucide `file-warning`, `refresh-cw-off` — UI
 // affordances, inlined (component rules: Lucide for affordances).
 export function FileWarningMark() {
   return glyph(<>
     <path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z" />
     <path d="M12 9v4" />
     <path d="M12 17h.01" />
-  </>);
-}
-export function CloudOffMark() {
-  return glyph(<>
-    <path d="m2 2 20 20" />
-    <path d="M5.782 5.782A7 7 0 0 0 9 19h8.5a4.5 4.5 0 0 0 1.307-.193" />
-    <path d="M21.532 16.5A4.5 4.5 0 0 0 17.5 10h-1.79A7.008 7.008 0 0 0 10 5.07" />
-  </>);
-}
-export function UserOffMark() {
-  return glyph(<>
-    <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
-    <circle cx="9" cy="7" r="4" />
-    <path d="m17 8 5 5" />
-    <path d="m22 8-5 5" />
   </>);
 }
 export function UpdateMark() {

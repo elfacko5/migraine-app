@@ -39,7 +39,7 @@ export interface Attack {
   // every reader that tallies or displays triggers must filter it out first.
   triggers: string[];
   notificationConfig: NotificationConfig;
-  updatedAt?: string;    // ISO timestamp of the last local write; used to resolve sync conflicts
+  updatedAt?: string;    // ISO timestamp of the last write (once the sync conflict key; kept in exports)
   wokeWithMigraine?: boolean; // set at logging time — the attack was already present on waking, not noticed while awake
   // How much the attack stopped you doing things, asked once when it ends.
   // 0 none · 1 some · 2 a lot · 3 couldn't function. Undefined means it was
@@ -172,10 +172,6 @@ export type MedicationDraft = Omit<Medication, 'id' | 'createdAt'>;
 export type MedGuides = Partial<Record<'triptan' | 'combination' | 'simple' | 'any', number>>;
 
 export type Tab = 'log' | 'history' | 'stats' | 'profile';
-
-// Reported by useAttacks/useUserPrefs so Settings can show a combined
-// "synced just now" / "sync failed" indicator instead of failing silently.
-export type SyncStatus = 'idle' | 'syncing' | 'synced' | 'error';
 
 /**
  * One completed HIT-6. Answers are the *scored* values (6/8/10/11/13), in

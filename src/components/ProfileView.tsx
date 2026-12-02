@@ -1,20 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { FontChoice, TextScale, Theme } from '../hooks/useSettings';
-import type { useAuth } from '../hooks/useAuth';
-import type { Attack, SyncStatus } from '../types';
-import { formatSince, formatDatetime, formatTime, everyLabel } from '../utils/format';
-import { useNowTick } from '../hooks/useNowTick';
+import type { Attack } from '../types';
+import { formatDatetime, formatTime, everyLabel } from '../utils/format';
 import { AttackCard } from './AttackCard';
 import { exportData, readBackupFile, applyBackup, requestDeleteAndReload, type ParsedBackup, type BackupProblem } from '../utils/backup';
-import { requestSync } from '../utils/syncNow';
-import { StatusNotice, FileWarningMark, UpdateMark, CloudOffMark, UserOffMark } from './StatusNotice';
+import { StatusNotice, FileWarningMark, UpdateMark } from './StatusNotice';
 import { ConfirmDialog } from './ConfirmDialog';
 import { ProfileSubPage } from './ProfileSubPage';
 import { SegmentedControl } from './SegmentedControl';
-import { Button, TextField } from 'code-ds';
 import { SectionLabel, SettingsList, SettingsRow, Switch } from './settingsUi';
 import { pendingReminders, notificationPermission, cancelNotification, clearDeliveredReminders, type PendingReminder } from '../utils/notifications';
-import { TabletIcon, EyeIcon, CloudIcon, DataIcon, ChecklistIcon, BellIcon } from './drawnIcons';
+import { TabletIcon, EyeIcon, DataIcon, ChecklistIcon, BellIcon } from './drawnIcons';
 import { NotificationSettings } from './NotificationSettings';
 import { DeleteAllDialog } from './DeleteAllDialog';
 import appIcon from '../assets/app-icon.png';
@@ -28,23 +24,17 @@ const STEP_A_PX: Record<TextScale, number> = { xs: 13, sm: 17, md: 21, lg: 26, x
 const SCALE_ROOT_PX: Record<TextScale, number> = { xs: 14, sm: 15, md: 16, lg: 22, xl: 24 };
 const SCALE_NAME: Record<TextScale, string> = { xs: 'XS', sm: 'Small', md: 'Medium', lg: 'Large', xl: 'XL' };
 
-export type ProfileSection = 'medications' | 'guides' | 'hit6' | 'display' | 'reminders' | 'account' | 'data' | 'about';
+export type ProfileSection = 'medications' | 'guides' | 'hit6' | 'display' | 'reminders' | 'data' | 'about';
 
 interface MenuProps {
   onOpen: (section: ProfileSection) => void;
-  accountEnabled: boolean;
   /** Shows a quiet marker on the Headache impact row when it's worth
    *  answering again. This is the *only* place HIT-6 asks for attention —
    *  deliberately not a card on Today and not a notification. */
   hit6Due?: boolean;
-  /** The two background states worth seeing without tapping in: whether
-   *  reminders will fire, and whether the diary is syncing. */
+  /** The background state worth seeing without tapping in: whether
+   *  reminders will fire. */
   remindersOn: boolean;
-  signedIn: boolean;
-  /** Sync has stopped going through, or the session ended without this phone
-   *  asking: the Account row says so in amber instead of "On"/"Off". */
-  syncPaused?: boolean;
-  signedOutElsewhere?: boolean;
 }
 
 type MenuItem = { id: ProfileSection; Icon: (p: { className?: string }) => React.ReactElement; label: string };
@@ -74,12 +64,11 @@ function AboutIcon({ className }: { className?: string }) {
 //
 // **Two labelled groups, v4 (docs/redesign-v4/screens/14-settings).** "Your
 // diary" is what you record and when you're reminded; "The app" is how it
-// behaves and the account. Rows are one line: a label, and a trailing state
+// behaves and where its data is. Rows are one line: a label, and a trailing state
 // only where there is one to see (2026-11-25, Sunny — the v4 sub-text was
 // mostly a description of the page behind the row; see docs/decisions.md,
-// "Settings rows lose their sub-text"). Headache impact and Account & sync are kept though the v4 board omits
-// them — the board is incomplete there, and dropping either would lose a
-// shipped feature. About is new. The prototype's doctor-report / states-preview
+// "Settings rows lose their sub-text"). Headache impact is kept though the v4 board omits
+// it. Account & sync went on 2026-12-02: the diary stays on the phone. About is new. The prototype's doctor-report / states-preview
 // rows stay out (a report is its own feature; the others are prototype tools).
 const MENU_GROUPS: { label: string; items: MenuItem[] }[] = [
   {
@@ -95,7 +84,6 @@ const MENU_GROUPS: { label: string; items: MenuItem[] }[] = [
     items: [
       { id: 'display', Icon: EyeIcon, label: 'Display & attack mode' },
       { id: 'data', Icon: DataIcon, label: 'Data' },
-      { id: 'account', Icon: CloudIcon, label: 'Account & sync' },
       { id: 'about', Icon: AboutIcon, label: 'About' },
     ],
   },
@@ -103,17 +91,12 @@ const MENU_GROUPS: { label: string; items: MenuItem[] }[] = [
 
 // Every row opens its own sub-page. The "Due" marker on Headache impact stays
 // text, not a dot — a dot reads as an alert, and this is a suggestion about a
-// questionnaire. No email on the Account row: it's the sub-page's to show, and
-// this screen gets screenshotted.
-export function ProfileView({ onOpen, accountEnabled, hit6Due = false, remindersOn, signedIn, syncPaused = false, signedOutElsewhere = false }: MenuProps) {
-  const accountNeedsLook = signedIn ? syncPaused : signedOutElsewhere;
+// questionnaire.
+export function ProfileView({ onOpen, hit6Due = false, remindersOn }: MenuProps) {
   const trailingFor = (id: ProfileSection): string | undefined => {
     switch (id) {
       case 'reminders': return remindersOn ? 'On' : 'Off';
       case 'hit6': return hit6Due ? 'Due' : undefined;
-      case 'account':
-        if (accountNeedsLook) return signedIn ? 'Not synced' : 'Signed out';
-        return signedIn ? 'On' : 'Off';
       default: return undefined;
     }
   };
@@ -123,14 +106,11 @@ export function ProfileView({ onOpen, accountEnabled, hit6Due = false, reminders
         <section key={group.label} className="space-y-2">
           <SectionLabel>{group.label}</SectionLabel>
           <SettingsList>
-            {group.items
-              .filter((m) => m.id !== 'account' || accountEnabled)
-              .map((item) => (
-                <SettingsRow key={item.id} leading={<item.Icon />} trailing={trailingFor(item.id)}
-                  trailingTone={item.id === 'account' && accountNeedsLook ? 'warning' : 'muted'} onClick={() => onOpen(item.id)}>
-                  {item.label}
-                </SettingsRow>
-              ))}
+            {group.items.map((item) => (
+              <SettingsRow key={item.id} leading={<item.Icon />} trailing={trailingFor(item.id)} onClick={() => onOpen(item.id)}>
+                {item.label}
+              </SettingsRow>
+            ))}
           </SettingsList>
         </section>
       ))}
@@ -145,9 +125,9 @@ const FEEDBACK_EMAIL = 'feedback@lidd.app';
 // About — version, what Lidd is and isn't, a Send feedback row, and where it's
 // made. The v4 board's Privacy policy / Terms of use rows are held for now
 // (legal content that doesn't exist yet).
-export function AboutPanel({ onClose, email }: { onClose: () => void; email: string | null }) {
+export function AboutPanel({ onClose }: { onClose: () => void }) {
   const [view, setView] = useState<'about' | 'feedback'>('about');
-  if (view === 'feedback') return <FeedbackPage email={email} onBack={() => setView('about')} />;
+  if (view === 'feedback') return <FeedbackPage onBack={() => setView('about')} />;
   return (
     <ProfileSubPage title="About Lidd" onClose={onClose}>
       <div className="space-y-6">
@@ -175,10 +155,10 @@ export function AboutPanel({ onClose, email }: { onClose: () => void; email: str
 // Feedback opens the user's own mail app (mailto) rather than posting to a
 // server: no backend, no new privacy surface, and the user sends it themselves
 // — the app only drafts. A nested view in the About sheet; back returns to it.
-function FeedbackPage({ email, onBack }: { email: string | null; onBack: () => void }) {
+function FeedbackPage({ onBack }: { onBack: () => void }) {
   const [msg, setMsg] = useState('');
   const [includeEmail, setIncludeEmail] = useState(false);
-  const [contact, setContact] = useState(email ?? '');
+  const [contact, setContact] = useState('');
   const [handedOff, setHandedOff] = useState(false);
   const send = () => {
     const body = includeEmail && contact.trim() ? `${msg}\n\n— Reply to: ${contact.trim()}` : msg;
@@ -213,13 +193,10 @@ function FeedbackPage({ email, onBack }: { email: string | null; onBack: () => v
           <SettingsRow bare>
             <Switch checked={includeEmail} onCheckedChange={setIncludeEmail}>
               <span className="block">Include my email so we can follow up</span>
-              {/* The board names the address under the label. Signed in, it's
-                  known; otherwise the field below asks for one. */}
-              {includeEmail && email && <span className="block text-sm text-text-secondary">{email}</span>}
             </Switch>
           </SettingsRow>
         </SettingsList>
-        {includeEmail && !email && (
+        {includeEmail && (
           <input
             type="email"
             value={contact}
@@ -573,76 +550,6 @@ function DisplayPreviewCard({ attack = false }: { attack?: boolean }) {
   );
 }
 
-interface AccountProps {
-  auth: ReturnType<typeof useAuth>;
-  syncStatus: SyncStatus;
-  lastSyncedAt: string | null;
-  /** When everything last synced, remembered across launches (App.tsx) —
-   *  the time a paused sync's notice names. Null if it never has. */
-  allSyncedAt: string | null;
-  onClose: () => void;
-}
-
-export function AccountPanel({ auth, syncStatus, lastSyncedAt, allSyncedAt, onClose }: AccountProps) {
-  const [signOutFailed, setSignOutFailed] = useState(false);
-  // Keeps the relative "synced Xm ago" string fresh — on a timer while this
-  // is open, and on return to the foreground, when the timer has been asleep.
-  useNowTick(30_000);
-  return (
-    <ProfileSubPage title="Account & sync" onClose={onClose}>
-      {auth.enabled && (
-        <div className="space-y-4">
-          {auth.session ? (
-            <>
-              <p className="text-sm text-text-primary">
-                Signed in as <span className="font-medium">{auth.user?.email}</span>
-              </p>
-              <p className="text-xs text-text-secondary">Your attacks and lists sync automatically across devices.</p>
-              {/* A paused sync is a notice with its own retry; every other
-                  state stays the one-line indicator. */}
-              {syncStatus === 'error' ? (
-                <StatusNotice
-                  icon={<CloudOffMark />}
-                  title={allSyncedAt ? `Not synced since ${sinceLabel(allSyncedAt)}` : 'Not synced yet'}
-                  action={{ label: 'Try now', onClick: requestSync }}
-                >
-                  Everything is saved on this phone. Lidd keeps trying, and catches up once it's back online.
-                </StatusNotice>
-              ) : (
-                <SyncIndicator status={syncStatus} lastSyncedAt={lastSyncedAt} />
-              )}
-              <Button
-                variant="secondary"
-                fullWidth
-                onClick={async () => { setSignOutFailed(false); setSignOutFailed(!(await auth.signOut())); }}
-              >
-                Sign out
-              </Button>
-              {/* Amber, and says what's still true: still signed in, nothing lost. */}
-              <p role="status" className="text-sm text-severity-mid empty:hidden">
-                {signOutFailed ? "Couldn't sign out just now — you're still signed in. Check you're online, then try again." : ''}
-              </p>
-            </>
-          ) : (
-            <>
-              {auth.signedOutElsewhere && (
-                <StatusNotice
-                  icon={<UserOffMark />}
-                  title="Signed out on this device"
-                  action={{ label: 'Stay signed out', onClick: auth.dismissSignedOutNotice }}
-                >
-                  Your diary is still here. Sign in again to keep it in step with your other devices.
-                </StatusNotice>
-              )}
-              <SignInForm auth={auth} />
-            </>
-          )}
-        </div>
-      )}
-    </ProfileSubPage>
-  );
-}
-
 // **What the OS is actually holding.** Reminder failures here have been
 // invisible three times running — a missing bundled sound, a stale web
 // bundle, and a schedule nobody could confirm was ever made all present the
@@ -765,14 +672,9 @@ function remindersSummary(c: NotificationConfig): string {
 }
 
 // Matches docs/redesign-v4/screens/16-data/DataRedesign.html. "Delete all
-// data" deletes from this phone only (see `requestDeleteAndReload`); the board's
-// "and from your account" is the diff doc's D3, not built.
-export function DataPanel({ auth, syncStatus, onClose, attackCount, checkInCount, medCount, reminders, onReminders }: {
-  auth: ReturnType<typeof useAuth>;
-  /** 'error' or 'syncing' means some changes may exist only on this phone —
-   *  the delete dialog then says they'd be lost rather than promising the
-   *  account has them. */
-  syncStatus: SyncStatus;
+// data" deletes everything on this phone (see `requestDeleteAndReload`); with
+// no account since 2026-12-02 that is all of it.
+export function DataPanel({ onClose, attackCount, checkInCount, medCount, reminders, onReminders }: {
   onClose: () => void;
   /** The reminder default, for the board's "Manage → Reminders" row. */
   reminders: NotificationConfig;
@@ -791,25 +693,12 @@ export function DataPanel({ auth, syncStatus, onClose, attackCount, checkInCount
   const [view, setView] = useState<'data' | 'export' | 'reminders'>('data');
   const exporting = useRef(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
-  // While the sign-out is in flight the dialog is locked (no Keep, no scrim,
-  // no Escape) — before, "Keep my data" closed it and the delete still ran.
+  // Locked from the tap until the reload.
   const [deleting, setDeleting] = useState(false);
-  const [deleteErr, setDeleteErr] = useState(false);
 
-  async function deleteAll() {
+  function deleteAll() {
     if (deleting) return;
     setDeleting(true);
-    setDeleteErr(false);
-    // Sign out first, this phone only: otherwise the reload's sync pulls
-    // everything back. If a session is still stored, delete nothing. Once
-    // signed out the delete goes ahead even if Data closed meanwhile (Escape
-    // on the web) — it was confirmed, and signed out with the data kept was
-    // a silent half-state.
-    if (auth.session && !(await auth.signOutThisDevice())) {
-      setDeleting(false);
-      setDeleteErr(true);
-      return;
-    }
     requestDeleteAndReload(cancelNotification, clearDeliveredReminders);
   }
 
@@ -943,9 +832,7 @@ export function DataPanel({ auth, syncStatus, onClose, attackCount, checkInCount
           />
           <p className="mt-3.5 text-sm leading-relaxed text-text-secondary">
             Save a copy of your attacks, medicines and settings to a file, or restore them on another device.
-            {' '}{auth.session
-              ? 'You’re signed in, so everything also syncs automatically — a file is a backup you keep yourself.'
-              : 'Everything stays on this device; nothing is uploaded unless you sign in.'}
+            {' '}Everything stays on this device; nothing is uploaded.
           </p>
           {/* Amber, not the alarm colour: the data is untouched, only the file was not made. */}
           {/* The live region stays in the page and only its text comes and goes: VoiceOver often skips a region that is added already holding text. */}
@@ -975,13 +862,10 @@ export function DataPanel({ auth, syncStatus, onClose, attackCount, checkInCount
 
       <DeleteAllDialog
         open={deleteOpen}
-        signedIn={!!auth.session}
-        onExportFirst={() => { setDeleteOpen(false); setDeleteErr(false); setView('export'); }}
-        onKeep={() => { setDeleteOpen(false); setDeleteErr(false); }}
+        onExportFirst={() => { setDeleteOpen(false); setView('export'); }}
+        onKeep={() => setDeleteOpen(false)}
         onDelete={deleteAll}
         busy={deleting}
-        failed={deleteErr}
-        unsynced={syncStatus === 'error' || syncStatus === 'syncing'}
       />
 
       <ConfirmDialog
@@ -1003,175 +887,5 @@ export function DataPanel({ auth, syncStatus, onClose, attackCount, checkInCount
         }}
       />
     </ProfileSubPage>
-  );
-}
-
-// "14:20" today, the weekday and time before that — the moment the last
-// sync went through, which is the fact that matters when it's paused.
-function sinceLabel(iso: string): string {
-  const then = new Date(iso);
-  return then.toDateString() === new Date().toDateString() ? formatTime(iso) : formatDatetime(iso);
-}
-
-function SyncIndicator({ status, lastSyncedAt }: { status: SyncStatus; lastSyncedAt: string | null }) {
-  if (status === 'syncing') {
-    return (
-      <p className="flex items-center gap-1.5 text-xs text-text-secondary">
-        <span className="h-1.5 w-1.5 rounded-full bg-accent-light shrink-0 animate-pulse" />
-        Syncing…
-      </p>
-    );
-  }
-  if (status === 'synced' && lastSyncedAt) {
-    const since = formatSince(lastSyncedAt);
-    return (
-      <p className="flex items-center gap-1.5 text-xs text-text-secondary">
-        <span className="h-1.5 w-1.5 rounded-full bg-severity-low shrink-0" />
-        Synced {since === 'just now' ? since : `${since} ago`}
-      </p>
-    );
-  }
-  return (
-    <p className="flex items-center gap-1.5 text-xs text-text-secondary">
-      <span className="h-1.5 w-1.5 rounded-full bg-text-secondary/50 shrink-0" />
-      Waiting to sync…
-    </p>
-  );
-}
-
-// Sign-in errors in Lidd's words (2026-11-26). Supabase's own messages
-// ("Token has expired or is invalid", rate-limit sentences with a seconds
-// count) were shown raw. Supabase gives the same error for a wrong code and an
-// expired one, so the wording covers both rather than guessing which.
-function signInErrorText(err: unknown, stage: 'send' | 'verify'): string {
-  const e = err as { code?: string; status?: number; message?: string } | null;
-  const code = e?.code ?? '';
-  const msg = (e?.message ?? '').toLowerCase();
-  if (msg.includes('failed to fetch') || msg.includes('network') || !navigator.onLine) {
-    return "Lidd couldn't reach the server. Check you're online, then try again.";
-  }
-  if (code.includes('rate_limit') || e?.status === 429 || msg.includes('security purposes')) {
-    // The same limit answers too many guesses at a code and asking for codes
-    // too often; say the one that fits what was just tapped.
-    return stage === 'verify'
-      ? 'That was a few tries in a row. Wait a few minutes, then try the code again.'
-      : 'A code was sent a moment ago. Wait a minute before asking for another.';
-  }
-  if (stage === 'verify') return "That code didn't work, or it has run out. Send a new one and use the newest email.";
-  if (code === 'email_address_invalid' || (msg.includes('invalid') && msg.includes('email'))) {
-    return "That doesn't look like an email address.";
-  }
-  return "That didn't go through. Try again in a moment.";
-}
-
-function SignInForm({ auth }: { auth: ReturnType<typeof useAuth> }) {
-  const [email, setEmail] = useState('');
-  const [code, setCode] = useState('');
-  const [status, setStatus] = useState<'idle' | 'sending' | 'sent' | 'error'>('idle');
-  const [verifying, setVerifying] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  async function sendLink(e: React.FormEvent) {
-    e.preventDefault();
-    setStatus('sending');
-    setError(null);
-    try {
-      await auth.signInWithEmail(email);
-      setStatus('sent');
-    } catch (err) {
-      setStatus('error');
-      setError(signInErrorText(err, 'send'));
-    }
-  }
-
-  const [resending, setResending] = useState(false);
-  // Shown after "Send a new code" goes through, until the next attempt —
-  // otherwise the button just vanished and nothing said an email went out.
-  const [resent, setResent] = useState(false);
-  async function resend() {
-    setResending(true);
-    setResent(false);
-    try {
-      await auth.signInWithEmail(email);
-      setCode('');
-      setError(null);
-      setResent(true);
-    } catch (err) {
-      setError(signInErrorText(err, 'send'));
-    } finally {
-      setResending(false);
-    }
-  }
-
-  async function verifyCode(e: React.FormEvent) {
-    e.preventDefault();
-    setVerifying(true);
-    setError(null);
-    setResent(false);
-    try {
-      await auth.verifyEmailCode(email, code);
-    } catch (err) {
-      setError(signInErrorText(err, 'verify'));
-    } finally {
-      setVerifying(false);
-    }
-  }
-
-  if (status === 'sent') {
-    return (
-      <div className="space-y-4">
-        <p className="text-sm text-text-primary">Check your email for a sign-in link.</p>
-        {/* Tapping the emailed link always opens Safari on iOS, never a
-            standalone home-screen app — entering the 6-digit code from the
-            same email works from inside the installed app instead. */}
-        <form onSubmit={verifyCode} className="space-y-4">
-          <p className="text-xs text-text-secondary">
-            On the home-screen app? Tapping the link opens Safari instead — enter the 6-digit code from the email here.
-          </p>
-          {/* Marked up as a one-time code so both password managers and iOS's
-              own SMS/email autofill offer to fill it. */}
-          <TextField
-            label="6-digit sign-in code"
-            inputMode="numeric"
-            autoComplete="one-time-code"
-            required
-            value={code}
-            onValueChange={setCode}
-            error={error ?? undefined}
-          />
-          <Button type="submit" variant="secondary" fullWidth loading={verifying} loadingLabel="Verifying">
-            Verify code
-          </Button>
-          {/* Offered once a code has failed: the way out of a code that ran
-              out, without going back to retype the email. */}
-          {error && (
-            <button type="button" className="btn-tertiary w-full" disabled={resending} onClick={resend}>
-              {resending ? 'Sending…' : 'Send a new code'}
-            </button>
-          )}
-          <p role="status" className="text-sm text-text-secondary empty:hidden">
-            {resent ? `A new code is on its way to ${email}. Use the newest email.` : ''}
-          </p>
-        </form>
-      </div>
-    );
-  }
-
-  return (
-    <form onSubmit={sendLink} className="space-y-4">
-      <TextField
-        label="Email address"
-        type="email"
-        autoComplete="email"
-        required
-        value={email}
-        onValueChange={setEmail}
-        hint="Sign in to sync your attacks across devices. No password — we'll email you a link."
-        error={error ?? undefined}
-      />
-      <Button type="submit" fullWidth loading={status === 'sending'} loadingLabel="Sending">
-        Send sign-in link
-      </Button>
-    </form>
   );
 }

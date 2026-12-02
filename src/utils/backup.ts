@@ -146,18 +146,16 @@ export const DELETED_FLAG = 'lidd_deleted_all';
 const PENDING_DELETE_FLAG = 'lidd_delete_pending';
 
 /**
- * **Delete all data, this phone only** (2026-11-25, Sunny: "phone only for
- * now" — the diff doc's D3, deleting the account's rows too, is not built).
+ * **Delete all data.** The diary is only on this phone (no account since
+ * 2026-12-02), so this is all of it.
  *
- * Asks for the delete; it happens on the next page load. The caller signs out
- * (this device) *before* calling this — signed in, the next sync would pull
- * everything straight back.
+ * Asks for the delete; it happens on the next page load.
  *
  * **Why on the next load, not now** (review of d5f4b07): every hook holds its
- * list in React state, and a sync pull already in flight resolves into
- * `commit(remote)`, writing `hd_attacks` back after any in-page delete.
- * Reloading first ends every such request with the old page; the delete runs
- * at boot, before React renders, with nothing else alive to race it.
+ * list in React state, and any write still to come from the old page would
+ * put data back after an in-page delete. Reloading first ends the old page;
+ * the delete runs at boot (`main.tsx`), after the store has loaded and before
+ * React renders, with nothing else alive to race it.
  */
 export function requestDeleteAndReload(
   cancelReminder: (attackId: number) => void,

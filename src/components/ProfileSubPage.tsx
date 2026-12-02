@@ -21,7 +21,7 @@ interface Props {
 }
 
 // Shared shell for every Profile sub-page (My medications, Accessibility,
-// Account & sync, Data). Rendered inside Sheet's `flush bareHeader` mode, so
+// Data, About). Rendered inside Sheet's `flush bareHeader` mode, so
 // it owns the top bar and its own scroll region — the same arrangement
 // AttackDetail uses, and the reason a footer or header here doesn't rely on
 // `sticky` inside an iOS scroll container.

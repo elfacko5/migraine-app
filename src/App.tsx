@@ -1,5 +1,4 @@
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
-import { requestSync } from './utils/syncNow';
 import type { Tab, Snapshot, Medication, Attack } from './types';
 import { useAttacks, type SnapshotEntry } from './hooks/useAttacks';
 import { useUserPrefs, PAIN_AREAS } from './hooks/useUserPrefs';
@@ -8,7 +7,6 @@ import { isDeletedName, isLogged, medLabel, stampSnapshot } from './utils/medRes
 import { useHit6 } from './hooks/useHit6';
 import { useNotifications } from './hooks/useNotifications';
 import { useSettings } from './hooks/useSettings';
-import { useAuth } from './hooks/useAuth';
 import { AppRoot } from 'code-ds';
 import { useScrolledFromTop } from './hooks/useScrolledFromTop';
 import { triggerFrequency, symptomFrequency, reliefFrequency, sortByFrequency } from './utils/stats';
@@ -53,7 +51,7 @@ import { SegmentedControl } from './components/SegmentedControl';
 import { HistoryView } from './components/HistoryView';
 import { LogsFilterPanel, LogsFilterReset } from './components/LogsFilterPanel';
 import { DEFAULT_FILTERS, PERIOD_SEGMENTS, type LogFilters, type SortOrder, type Period } from './utils/logFilters';
-import { ProfileView, DisplayPanel, RemindersPanel, AccountPanel, DataPanel, AboutPanel, type ProfileSection } from './components/ProfileView';
+import { ProfileView, DisplayPanel, RemindersPanel, DataPanel, AboutPanel, type ProfileSection } from './components/ProfileView';
 import { MedicationsView } from './components/MedicationsView';
 import { GuidesView } from './components/GuidesView';
 import { Hit6View } from './components/Hit6View';
@@ -63,19 +61,6 @@ import { Toast } from './components/Toast';
 import { DELETED_FLAG } from './utils/backup';
 import { AttackModePill } from './components/AttackModePill';
 import { BrightnessOverlay } from './components/BrightnessOverlay';
-
-// Not `hd_`: sync bookkeeping for this device, not diary data to export.
-const ALL_SYNCED_KEY = 'lidd_all_synced_at';
-function readAllSynced(uid: string | null): string | null {
-  if (!uid) return null;
-  try {
-    const v = JSON.parse(localStorage.getItem(ALL_SYNCED_KEY) ?? 'null') as { uid?: string; at?: string } | null;
-    return v?.uid === uid && typeof v.at === 'string' ? v.at : null;
-  } catch { return null; }
-}
-function writeAllSynced(uid: string, at: string) {
-  try { localStorage.setItem(ALL_SYNCED_KEY, JSON.stringify({ uid, at })); } catch { /* best effort */ }
-}
 
 export default function App() {
   const [tab, setTab] = useState<Tab>('log');
@@ -151,24 +136,18 @@ export default function App() {
   // "Make changes" on the voice review: the draft opens in the v4 flow.
   const [voiceEditing, setVoiceEditing] = useState(false);
 
-  const auth = useAuth();
-  const userId = auth.user?.id ?? null;
   const {
     attacks, ongoingAttack, startAttack, addSnapshots, endAttack, updateAttackDetails, addLaterDetails, deleteAttack,
-    syncStatus: attacksSyncStatus, lastSyncedAt: attacksLastSyncedAt,
-  } = useAttacks(userId);
+  } = useAttacks();
   const {
     triggers, symptoms, reliefs, addTrigger, addSymptom, addRelief, defaultNotifConfig, setDefaultNotifConfig,
-    syncStatus: prefsSyncStatus, lastSyncedAt: prefsLastSyncedAt,
-  } = useUserPrefs(userId);
+  } = useUserPrefs();
   const {
     medications, guides, deleted, setGuide, addMedication, updateMedications, removeMedication,
-    syncStatus: medsSyncStatus, lastSyncedAt: medsLastSyncedAt,
-  } = useMedications(userId);
+  } = useMedications();
   const {
     hit6Entries, hit6DismissedAt, addHit6, removeHit6, dismissHit6,
-    syncStatus: hit6SyncStatus, lastSyncedAt: hit6LastSyncedAt,
-  } = useHit6(userId);
+  } = useHit6();
   const { shouldPrompt, requestPermission } = useNotifications();
   const {
     textScale, setTextScale, brightness, theme, setTheme, attackMode, setAttackMode,
@@ -183,62 +162,6 @@ export default function App() {
   // collapse its title. Nothing else may scroll at page level.
   const scrollRef = useRef<HTMLDivElement>(null);
   const insightsScrolled = useScrolledFromTop(scrollRef);
-
-  // Combine the independent sync hooks into one status for Profile: an error
-  // in any takes priority, then in-flight, then the most recent successful
-  // sync of the three.
-  const syncStatus = useMemo(() => {
-    const all = [attacksSyncStatus, prefsSyncStatus, medsSyncStatus, hit6SyncStatus];
-    if (all.includes('error')) return 'error' as const;
-    if (all.includes('syncing')) return 'syncing' as const;
-    if (attacksLastSyncedAt || prefsLastSyncedAt || medsLastSyncedAt || hit6LastSyncedAt) return 'synced' as const;
-    return 'idle' as const;
-  }, [attacksSyncStatus, prefsSyncStatus, medsSyncStatus, hit6SyncStatus, attacksLastSyncedAt, prefsLastSyncedAt, medsLastSyncedAt, hit6LastSyncedAt]);
-  const lastSyncedAt = useMemo(() => {
-    const stamps = [attacksLastSyncedAt, prefsLastSyncedAt, medsLastSyncedAt, hit6LastSyncedAt].filter(Boolean) as string[];
-    return stamps.length ? stamps.reduce((a, b) => (a > b ? a : b)) : null;
-  }, [attacksLastSyncedAt, prefsLastSyncedAt, medsLastSyncedAt, hit6LastSyncedAt]);
-
-  // When *everything* last synced, kept across launches (2026-11-26). The
-  // hooks' own stamps live in memory and each covers one kind of data, so a
-  // paused sync's "Not synced since…" read "Not synced yet" after any offline
-  // launch, or a moment ago when only one kind had failed. Written only while
-  // the combined status is 'synced' (nothing failing, nothing in flight).
-  //
-  // Stored with the account it belongs to and read back only for that
-  // account — never cleared on a null session, which is also what the first
-  // render and an offline launch with an expired token look like. After the
-  // account changes nothing is written until a sync is seen running: the
-  // hooks still hold the previous account's 'synced' and stamp until then.
-  //
-  // And only once this account's own sync has been seen running: a sync for
-  // the previous account still in flight at the switch makes the new one's
-  // return early, and its 'synced' would otherwise be stored under the new id.
-  const uid = auth.user?.id ?? null;
-  const allSyncedUidRef = useRef<string | null>(null);
-  const allSyncedArmedRef = useRef(false);
-  const prevSyncStatusRef = useRef(syncStatus);
-  useEffect(() => {
-    const prev = prevSyncStatusRef.current;
-    prevSyncStatusRef.current = syncStatus;
-    if (uid !== allSyncedUidRef.current) {
-      allSyncedUidRef.current = uid;
-      allSyncedArmedRef.current = false;
-      return;
-    }
-    // A *change* into 'syncing' after the switch — a status already
-    // 'syncing' at the switch is the previous account's sync still running.
-    if (syncStatus === 'syncing' && prev !== 'syncing') allSyncedArmedRef.current = true;
-    if (uid && allSyncedArmedRef.current && syncStatus === 'synced' && lastSyncedAt) writeAllSynced(uid, lastSyncedAt);
-  }, [uid, syncStatus, lastSyncedAt]);
-  const allSyncedAt = syncStatus === 'synced' ? lastSyncedAt : readAllSynced(uid);
-
-  // A paused sync retries when the connection comes back, as well as on
-  // focus and on the next write — the notice promises it catches up.
-  useEffect(() => {
-    window.addEventListener('online', requestSync);
-    return () => window.removeEventListener('online', requestSync);
-  }, []);
 
   // Whether the Profile row shows its "Due" marker. Recomputed per render
   // rather than on a tick: the window is four weeks, so it does not need to
@@ -852,12 +775,8 @@ export default function App() {
           <section className="space-y-4">
             <ProfileView
               onOpen={setProfileSheet}
-              accountEnabled={auth.enabled}
               hit6Due={hit6IsDue}
               remindersOn={defaultNotifConfig.enabled}
-              signedIn={!!auth.user}
-              syncPaused={syncStatus === 'error'}
-              signedOutElsewhere={auth.signedOutElsewhere}
             />
           </section>
         )}
@@ -1024,7 +943,6 @@ export default function App() {
         {profileSheet === 'hit6' && (
           <Hit6View
             entries={hit6Entries}
-            signedIn={!!auth.session}
             onSubmit={addHit6}
             onDelete={removeHit6}
             onClose={() => setProfileSheet(null)}
@@ -1054,19 +972,8 @@ export default function App() {
             onClose={() => setProfileSheet(null)}
           />
         )}
-        {profileSheet === 'account' && (
-          <AccountPanel
-            auth={auth}
-            syncStatus={syncStatus}
-            lastSyncedAt={lastSyncedAt}
-            allSyncedAt={allSyncedAt}
-            onClose={() => setProfileSheet(null)}
-          />
-        )}
         {profileSheet === 'data' && (
           <DataPanel
-            auth={auth}
-            syncStatus={syncStatus}
             onClose={() => setProfileSheet(null)}
             attackCount={attacks.length}
             checkInCount={attacks.reduce((n, a) => n + a.snapshots.length, 0)}
@@ -1076,7 +983,7 @@ export default function App() {
           />
         )}
         {profileSheet === 'about' && (
-          <AboutPanel onClose={() => setProfileSheet(null)} email={auth.user?.email ?? null} />
+          <AboutPanel onClose={() => setProfileSheet(null)} />
         )}
       </Sheet>
 

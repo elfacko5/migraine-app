@@ -467,12 +467,6 @@ export function EyeIcon({ className = 'h-5 w-5' }: IconProps) {
   </>);
 }
 
-export function CloudIcon({ className = 'h-5 w-5' }: IconProps) {
-  return svg(className, (
-    <path d="M7 18.5a4 4 0 0 1 0-8 5.5 5.5 0 0 1 10.6-1.4A3.75 3.75 0 0 1 17.5 18.5z" />
-  ));
-}
-
 export function ChecklistIcon({ className = 'h-5 w-5' }: IconProps) {
   return svg(className, <>
     <path d="M8 4.5h8a1.5 1.5 0 0 1 1.5 1.5v13a1.5 1.5 0 0 1-1.5 1.5H8A1.5 1.5 0 0 1 6.5 19V6A1.5 1.5 0 0 1 8 4.5z" />

@@ -8,32 +8,20 @@ import { useEffect, useRef } from 'react';
  * everything** (terracotta fill — the one place the palette allows it:
  * destructive, confirm-only).
  *
- * **Phone only.** The board says "from this phone and from your account";
- * deleting the account's rows (the diff doc's D3) is not built, so the copy
- * says what actually happens. Signed in, the delete signs out first — the
- * account keeps its copy, and signing in again brings it back. Saying so is
- * the honest version, not a reassurance — but only for what has synced:
- * with sync in error or mid-push (`unsynced`), recent changes may exist only
- * here and the copy
- * says they'd be lost (reviews of 2cf7e47 and d5f4b07).
+ * The diary exists only on this phone (and in its backup), so this is all of
+ * it. There is no account (removed 2026-12-02).
  *
- * **Locked while `busy`.** The sign-out is a network call; before, every
- * button stayed live through it, so "Keep my data" closed the sheet and the
- * delete still ran. Now nothing but waiting is possible.
+ * **Locked while `busy`**: between the tap and the reload nothing else may
+ * run.
  *
  * Same `fixed inset-0` overlay as `DiscardDraftDialog` / `ConfirmDialog`, and
  * the same Escape caveat: the Sheet underneath also hears Escape. Here that
  * only closes Data, which loses nothing.
  */
-export function DeleteAllDialog({ open, signedIn, unsynced, busy, failed, onExportFirst, onKeep, onDelete }: {
+export function DeleteAllDialog({ open, busy, onExportFirst, onKeep, onDelete }: {
   open: boolean;
-  signedIn: boolean;
-  /** Sync is in error: some changes may exist only on this phone. */
-  unsynced: boolean;
   /** Deleting — every control is disabled and Escape/scrim do nothing. */
   busy: boolean;
-  /** Sign-out couldn't be made certain, so nothing was deleted. */
-  failed: boolean;
   onExportFirst: () => void;
   onKeep: () => void;
   onDelete: () => void;
@@ -43,11 +31,9 @@ export function DeleteAllDialog({ open, signedIn, unsynced, busy, failed, onExpo
   // Focus moves in once, on open — not in the Escape effect, which re-runs
   // on every parent render (`onKeep` is inline) and pulled focus back to
   // Keep each time, e.g. while VoiceOver rested on Delete.
-  // And back to Keep when a sign-out fails: the Delete button was disabled
-  // under focus while busy, which dropped focus to the page.
   useEffect(() => {
     if (open) keepRef.current?.focus();
-  }, [open, failed]);
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -76,9 +62,6 @@ export function DeleteAllDialog({ open, signedIn, unsynced, busy, failed, onExpo
         <h2 id="delete-all-title" className="mt-1 text-xl font-semibold text-text-primary">Delete all your data?</h2>
         <p id="delete-all-body" className="text-text-secondary">
           Every attack, check-in, medicine and setting is removed from this phone. This can’t be undone.
-          {signedIn && (unsynced
-            ? ' You’ll be signed out on this phone. Some recent changes haven’t synced yet, so they would be lost.'
-            : ' You’ll be signed out on this phone. What has synced stays in your account, and signing in again brings it back.')}
         </p>
         <button type="button" onClick={onExportFirst} disabled={busy} className="btn-tertiary self-start px-0">
           Export a copy first
@@ -94,11 +77,6 @@ export function DeleteAllDialog({ open, signedIn, unsynced, busy, failed, onExpo
         >
           {busy ? 'Deleting…' : 'Delete everything'}
         </button>
-        {/* Amber, not the alarm colour: nothing was deleted. The live region
-            stays mounted so VoiceOver hears the text when it arrives. */}
-        <p role="status" className="text-sm text-severity-mid empty:hidden">
-          {failed ? 'Couldn’t sign out on this phone, so nothing was deleted. Try again in a moment.' : ''}
-        </p>
       </div>
     </div>
   );

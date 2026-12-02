@@ -1,10 +1,8 @@
 // Getting rid of a junk entry — a mis-dictated relief, a "medication" that
-// was never one — can't be done by deleting it, and this is the whole reason
-// why: the trigger/symptom/relief lists merge across devices as a *union*, so
-// a local delete is undone by the next sync pulling the remote copy back.
+// was never one. The lists are add-only with no removal UI (they once merged
+// across devices as a union, where a local delete came straight back).
 // Retiring names the entry instead, and every path that produces a list runs
-// the prune — including after the union, which is the half that would
-// otherwise resurrect it.
+// the prune.
 //
 // **It also has to reach attack history, not just the lists.** The chip lists
 // are only where an entry is *offered*; the Insights tallies are built from

@@ -1,9 +1,7 @@
-import { useState, useCallback, useEffect, useRef } from 'react';
+import { useState, useCallback } from 'react';
 import { store } from '../lib/store';
-import { SYNC_NOW_EVENT } from '../utils/syncNow';
-import type { NotificationConfig, SyncStatus } from '../types';
+import type { NotificationConfig } from '../types';
 import { DEFAULT_NOTIFICATION_CONFIG } from '../utils/notifications';
-import { pullUserPrefs, pushUserPrefs } from '../lib/sync';
 import { pruneRetired } from '../utils/retired';
 
 export const DEFAULT_TRIGGERS = [
@@ -43,12 +41,8 @@ export const PAIN_AREAS = [
 /**
  * Entries retired from the trigger/symptom/relief lists.
  *
- * The lists are add-only and have no removal UI, and they merge across
- * devices as a union — so a junk entry typed once cannot be got rid of by
- * deleting it locally: the next sync unions it straight back from the
- * remote copy. Pruning here instead, on every path that produces a list,
- * removes it locally *and* means the pruned list is what gets pushed, so it
- * goes from Supabase on the next write too.
+ * The lists are add-only and have no removal UI, so a junk entry typed once
+ * stays. Pruning here, on every path that produces a list, removes it.
  *
  * Matched case-insensitively on the trimmed string. Add to this list rather
  * than editing stored data by hand; it is the only mechanism there is.
@@ -80,24 +74,11 @@ function loadNotifDefault(): NotificationConfig {
   } catch { return DEFAULT_NOTIFICATION_CONFIG; }
 }
 
-// Lists are add-only everywhere in this app, so merging local + remote is
-// just a union — there's never a "which one is right" conflict to resolve.
-function union(a: string[], b: string[]): string[] {
-  const merged = [...a];
-  for (const item of b) if (!merged.includes(item)) merged.push(item);
-  // Pruned after the union, not before: the remote copy is the half that
-  // would otherwise put a retired entry back.
-  return prune(merged);
-}
-
-export function useUserPrefs(userId: string | null) {
+export function useUserPrefs() {
   const [triggers, setTriggersState] = useState<string[]>(() => loadList('hd_triggers', DEFAULT_TRIGGERS));
   const [symptoms, setSymptomsState] = useState<string[]>(() => loadList('hd_symptoms', DEFAULT_SYMPTOMS));
   const [reliefs, setReliefsState] = useState<string[]>(() => loadList('hd_reliefs', DEFAULT_RELIEFS));
   const [defaultNotifConfig, setDefaultNotifConfigState] = useState<NotificationConfig>(loadNotifDefault);
-  const [syncStatus, setSyncStatus] = useState<SyncStatus>('idle');
-  const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
-  const syncingRef = useRef(false);
 
   const setTriggers = useCallback((next: string[]) => {
     store.setItem('hd_triggers', JSON.stringify(next));
@@ -119,102 +100,23 @@ export function useUserPrefs(userId: string | null) {
     setDefaultNotifConfigState(cfg);
   }, []);
 
-  // Wraps a fire-and-forget remote push so its outcome also feeds the
-  // Settings sync indicator, not just the console.
-  const trackPush = useCallback((p: Promise<void>) => {
-    setSyncStatus('syncing');
-    p.then(() => {
-      setSyncStatus('synced');
-      setLastSyncedAt(new Date().toISOString());
-    }).catch((err) => {
-      console.error('Prefs sync failed:', err);
-      setSyncStatus('error');
-    });
-  }, []);
-
-  const sync = useCallback(async (uid: string) => {
-    if (syncingRef.current) return;
-    syncingRef.current = true;
-    setSyncStatus('syncing');
-    try {
-      const remote = await pullUserPrefs();
-      // Read fresh from localStorage rather than closing over component
-      // state, since this runs again on every foreground/visibility change,
-      // not just once at mount.
-      const localTriggers = loadList('hd_triggers', DEFAULT_TRIGGERS);
-      const localSymptoms = loadList('hd_symptoms', DEFAULT_SYMPTOMS);
-      const localReliefs = loadList('hd_reliefs', DEFAULT_RELIEFS);
-      const localNotif = loadNotifDefault();
-      const mergedTriggers = remote ? union(localTriggers, remote.triggers) : localTriggers;
-      const mergedSymptoms = remote ? union(localSymptoms, remote.symptoms) : localSymptoms;
-      const mergedReliefs = remote ? union(localReliefs, remote.reliefs) : localReliefs;
-      const mergedNotif = remote?.notification_default ?? localNotif;
-      setTriggers(mergedTriggers);
-      setSymptoms(mergedSymptoms);
-      setReliefs(mergedReliefs);
-      setDefaultNotifConfig(mergedNotif);
-      await pushUserPrefs({
-        triggers: mergedTriggers, symptoms: mergedSymptoms, reliefs: mergedReliefs,
-        notificationDefault: mergedNotif,
-      }, uid);
-      setSyncStatus('synced');
-      setLastSyncedAt(new Date().toISOString());
-    } catch (err) {
-      console.error('Prefs sync failed:', err);
-      setSyncStatus('error');
-    } finally {
-      syncingRef.current = false;
-    }
-  }, [setTriggers, setSymptoms, setReliefs, setDefaultNotifConfig]);
-
-  // Sync on mount/sign-in, and again whenever the app is foregrounded — see
-  // the matching comment in useAttacks.ts for why.
-  useEffect(() => {
-    if (!userId) return;
-    // this is the sync-on-mount pattern the three data hooks share: `sync()`
-    // is a subscription to an external system (Supabase), not derived state,
-    // and it has to run on mount *and* on every foreground because iOS keeps
-    // a backgrounded PWA's page alive rather than reloading it.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    sync(userId);
-    const onVisible = () => { if (document.visibilityState === 'visible') sync(userId); };
-    document.addEventListener('visibilitychange', onVisible);
-    window.addEventListener('focus', onVisible);
-    const onRequest = () => sync(userId);
-    window.addEventListener(SYNC_NOW_EVENT, onRequest);
-    return () => {
-      document.removeEventListener('visibilitychange', onVisible);
-      window.removeEventListener('focus', onVisible);
-      window.removeEventListener(SYNC_NOW_EVENT, onRequest);
-    };
-  }, [userId, sync]);
-
   const addTrigger = useCallback((label: string) => {
     const next = [...triggers, label];
     setTriggers(next);
-    if (userId) trackPush(pushUserPrefs({ triggers: next, symptoms, reliefs, notificationDefault: defaultNotifConfig }, userId));
-  }, [triggers, symptoms, reliefs, defaultNotifConfig, setTriggers, userId, trackPush]);
+  }, [triggers, setTriggers]);
 
   const addSymptom = useCallback((label: string) => {
     const next = [...symptoms, label];
     setSymptoms(next);
-    if (userId) trackPush(pushUserPrefs({ triggers, symptoms: next, reliefs, notificationDefault: defaultNotifConfig }, userId));
-  }, [triggers, symptoms, reliefs, defaultNotifConfig, setSymptoms, userId, trackPush]);
+  }, [symptoms, setSymptoms]);
 
   const addRelief = useCallback((label: string) => {
     const next = [...reliefs, label];
     setReliefs(next);
-    if (userId) trackPush(pushUserPrefs({ triggers, symptoms, reliefs: next, notificationDefault: defaultNotifConfig }, userId));
-  }, [triggers, symptoms, reliefs, defaultNotifConfig, setReliefs, userId, trackPush]);
-
-  const setDefaultNotifConfigSynced = useCallback((cfg: NotificationConfig) => {
-    setDefaultNotifConfig(cfg);
-    if (userId) trackPush(pushUserPrefs({ triggers, symptoms, reliefs, notificationDefault: cfg }, userId));
-  }, [triggers, symptoms, reliefs, setDefaultNotifConfig, userId, trackPush]);
+  }, [reliefs, setReliefs]);
 
   return {
     triggers, symptoms, reliefs, addTrigger, addSymptom, addRelief,
-    defaultNotifConfig, setDefaultNotifConfig: setDefaultNotifConfigSynced,
-    syncStatus, lastSyncedAt,
+    defaultNotifConfig, setDefaultNotifConfig,
   };
 }

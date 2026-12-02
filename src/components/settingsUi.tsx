@@ -95,7 +95,7 @@ const TRAILING_TONE = {
   muted: 'text-text-secondary',
   primary: 'text-text-primary',
   accent: 'font-medium text-accent-light',
-  // A state that wants a look ("Not synced"): the amber text the app's
+  // A state that wants a look: the amber text the app's
   // other calm warnings use, never the alarm colour.
   warning: 'font-medium text-severity-mid',
 } as const;
