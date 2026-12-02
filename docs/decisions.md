@@ -1229,7 +1229,12 @@ below hold the *reasoning* rather than the ordering.
 `main` is level with `widget` again — `widget` had become the main line of
 work (33 commits: the widget, the head redraw, the Insights period work, the
 date picker) and was fast-forwarded into `main`. **Work from `main` from here
-on**; `widget` is kept but nothing new goes on it. Nothing is half-built in
+on**; `widget` was kept for a while but nothing new went on it, and it was
+deleted on 2026-12-02 with the other merged local branches (`today-v3`,
+`tap-targets`, `code-ds-screen-1-display`, `code-ds-screen-2-reminders`) and
+two unmerged ones (`code-ds-old`, an earlier pass at the phase 3 shape roles,
+last commit `a6b38af`; `spike/base-ui`, a never-merge test screen, `15d8341`).
+Only `main` remains. Nothing is half-built in
 the working tree. **Update 2026-10-13:** the light theme (item 7) is committed and item 13 is
 done. Next: look at the light theme and the first line of item 12 next time
 the app goes on the phone.
