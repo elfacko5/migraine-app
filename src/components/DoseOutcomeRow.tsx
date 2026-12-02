@@ -36,7 +36,7 @@ export function DoseOutcomeRow({ row, value, onChange }: {
     return (
       <div className="flex items-center justify-between gap-3 rounded-control bg-bg-raised p-3">
         <span className="text-sm text-text-primary">{label}</span>
-        <span className="text-sm text-text-secondary">Too soon to tell</span>
+        <span className="text-sm text-text-secondary">Not 2 hours yet</span>
       </div>
     );
   }
