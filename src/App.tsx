@@ -16,6 +16,7 @@ import { voiceLogEntry, voiceUpdateEntry } from './utils/voiceDraftEntry';
 import { onNotificationAction, cancelNotification, firstDelay, nextDelay, reminderAt } from './utils/notifications';
 import { awaitPendingVoiceEntry } from './utils/pendingVoice';
 import { consumePendingActions } from './utils/pendingActions';
+import { isStoreLocked } from './lib/store';
 import { useWidgetSnapshot } from './hooks/useWidgetSnapshot';
 import { BottomNav } from './components/BottomNav';
 import { AddSheet } from './components/AddSheet';
@@ -331,7 +332,9 @@ export default function App() {
   // rather than from a live event that may arrive before the app can act on it.
   const drainingRef = useRef(false);
   const drainNotificationAnswers = useCallback(async () => {
-    if (drainingRef.current) return;
+    // Not while the diary file can't be read: the answers are consumed from
+    // the queue, so applying them to a stand-in diary would lose them.
+    if (drainingRef.current || isStoreLocked()) return;
     drainingRef.current = true;
     try {
       const pending = await consumePendingActions();

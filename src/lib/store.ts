@@ -98,16 +98,26 @@ export const store = {
 
 type ReadResult = { kind: 'ok'; file: DiaryFile } | { kind: 'missing' } | { kind: 'unreadable' };
 
-async function exists(path: string): Promise<boolean> {
-  try { await Filesystem.stat({ path, directory: DIR }); return true; } catch { return false; }
+/** 'unknown' when the checks themselves fail: the caller then decides
+ *  with the "file was made" marker, never by guessing "missing". */
+async function exists(path: string): Promise<boolean | 'unknown'> {
+  try { await Filesystem.stat({ path, directory: DIR }); return true; } catch { /* look in the folder */ }
+  try {
+    const { files } = await Filesystem.readdir({ path: FOLDER, directory: DIR });
+    return files.some((f) => f.name === path.slice(FOLDER.length + 1));
+  } catch {
+    return 'unknown'; // no folder yet, or the folder can't be listed
+  }
 }
 
 /** **Missing and unreadable are different answers** (review of aa53fc0).
  *  A file that is there but can't be read — damaged, or the app woken in
  *  the background before the phone's first unlock, when Library files are
  *  still locked — must never be taken for "no diary yet". */
-async function readDiary(path: string): Promise<ReadResult> {
-  if (!(await exists(path))) return { kind: 'missing' };
+async function readDiary(path: string, made: boolean): Promise<ReadResult> {
+  const there = await exists(path);
+  if (there === false || (there === 'unknown' && !made)) return { kind: 'missing' };
+  if (there === 'unknown') return { kind: 'unreadable' };
   try {
     const { data } = await Filesystem.readFile({ path, directory: DIR, encoding: Encoding.UTF8 });
     const parsed = JSON.parse(typeof data === 'string' ? data : await data.text()) as DiaryFile;
@@ -130,6 +140,13 @@ async function fileWasMade(): Promise<boolean> {
  *  writes the file (the mirror still gets every change), so it can't be
  *  replaced by whatever this session holds. The next launch tries again. */
 let fileLocked = false;
+
+/** True while the diary file couldn't be read this session. Callers that
+ *  would apply something they can't redo (the queued notification answers)
+ *  wait for the next load instead. */
+export function isStoreLocked(): boolean {
+  return fileLocked;
+}
 
 async function writeNow(): Promise<void> {
   if (!cache || fileLocked) return;
@@ -201,8 +218,9 @@ export async function flushStore(): Promise<void> {
  */
 export async function initStore(): Promise<void> {
   if (!native) return;
-  const main = await readDiary(MAIN);
-  const next = await readDiary(NEXT);
+  const made = await fileWasMade();
+  const main = await readDiary(MAIN, made);
+  const next = await readDiary(NEXT, made);
   const mirror = mirrorHdKeys();
   const mirrorAt = mirrorRev();
 
@@ -220,14 +238,38 @@ export async function initStore(): Promise<void> {
   const unreadable = !file && (main.kind === 'unreadable' || next.kind === 'unreadable');
   // Both missing although the file was made once: copy the mirror back only
   // if it holds something. An empty one stays in memory and writes nothing.
-  const lostWithEmptyMirror = !file && !unreadable && mirror.size === 0 && (await fileWasMade());
+  const lostWithEmptyMirror = !file && !unreadable && mirror.size === 0 && made;
 
   if (unreadable || lostWithEmptyMirror) {
     // There is (or was) a diary file we can't read now. Don't touch it.
     fileLocked = true;
     cache = mirror;
     rev = mirrorAt;
-    console.error('The diary file could not be read; using the localStorage copy this time.');
+    console.error('The diary file could not be read; using the localStorage copy for now.');
+    // Most likely the phone hasn't been unlocked since it restarted and the
+    // app was woken in the background. Each time the app comes to the front,
+    // try the file again; once it reads, reload so this session's state is
+    // replaced by a proper load before anyone logs into it (review of
+    // 9008664). Changes made meanwhile are in the mirror at a higher
+    // revision, so they win that load whenever the mirror was the real diary.
+    let trying = false;
+    const retry = async () => {
+      if (trying || document.visibilityState !== 'visible') return;
+      trying = true;
+      try {
+        const again = await readDiary(MAIN, true);
+        const againNext = again.kind === 'ok' ? again : await readDiary(NEXT, true);
+        if (again.kind === 'ok' || againNext.kind === 'ok') window.location.reload();
+      } finally {
+        trying = false;
+      }
+    };
+    // Capacitor's own `resume` (fired on the document when the app returns
+    // to the front) as well as the web events, which a backgrounded web view
+    // doesn't always get.
+    document.addEventListener('resume', () => { void retry(); });
+    document.addEventListener('visibilitychange', () => { void retry(); });
+    window.addEventListener('focus', () => { void retry(); });
   } else if (!file) {
     // First launch after the change (or the file gone and the mirror still
     // here): copy the mirror into the file.
@@ -235,7 +277,7 @@ export async function initStore(): Promise<void> {
     rev = mirrorAt;
     try {
       await writeNow();
-      const back = await readDiary(MAIN);
+      const back = await readDiary(MAIN, true);
       const same = back.kind === 'ok' && JSON.stringify(back.file.data) === JSON.stringify(Object.fromEntries(cache));
       if (!same) console.error('The diary file did not read back the same; localStorage still has it.');
     } catch (err) {
