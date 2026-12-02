@@ -5,7 +5,7 @@ import { formatDatetime, formatTime, everyLabel } from '../utils/format';
 import { AttackCard } from './AttackCard';
 import { exportData, lastExportAt, readBackupFile, applyBackup, requestDeleteAndReload, type ParsedBackup, type BackupProblem } from '../utils/backup';
 import { Capacitor } from '@capacitor/core';
-import { flushStore } from '../lib/store';
+import { clearDamagedNotice, flushStore, hasDamagedNotice } from '../lib/store';
 import { StatusNotice, FileWarningMark, UpdateMark } from './StatusNotice';
 import { ConfirmDialog } from './ConfirmDialog';
 import { ProfileSubPage } from './ProfileSubPage';
@@ -734,6 +734,7 @@ export function DataPanel({ onClose, attackCount, checkInCount, medCount, remind
   const [pending, setPending] = useState<ParsedBackup | null>(null);
   const [exportErr, setExportErr] = useState(false);
   const [lastExport, setLastExport] = useState<string | null>(lastExportAt);
+  const [damaged, setDamaged] = useState(hasDamagedNotice);
   // Export now opens a confirm screen first (the v4 DataExport board): it names
   // what the file holds and that it isn't encrypted before anything is written.
   const [view, setView] = useState<'data' | 'export' | 'reminders'>('data');
@@ -832,6 +833,15 @@ export function DataPanel({ onClose, attackCount, checkInCount, medCount, remind
         {/* A refused file, above the card it came from. Both say nothing was
             changed first, since that's the worry; neither is the alarm
             colour (it was a bare line in severity-high, 2026-11-26). */}
+        {damaged && (
+          <StatusNotice
+            icon={<FileWarningMark />}
+            title="Lidd started a new diary file"
+            action={{ label: 'OK', onClick: () => { clearDamagedNotice(); setDamaged(false); } }}
+          >
+            The last one couldn’t be read, so it’s kept on this phone in case it can be recovered. If you have an exported backup, Import brings it back.
+          </StatusNotice>
+        )}
         {importErr === 'not-backup' && (
           <StatusNotice
             icon={<FileWarningMark />}

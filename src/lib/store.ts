@@ -138,6 +138,17 @@ async function readDiary(path: string, made: boolean): Promise<ReadResult> {
 
 /** Keeps a damaged file, under a new name, instead of deleting or writing
  *  over it: whatever is in it can still be recovered by hand. */
+/** Set when a damaged file was moved aside and the mirror was empty, so the
+ *  diary started over: Data shows an amber notice until it's dismissed
+ *  (2026-12-02). In UserDefaults so it outlives the session. */
+const DAMAGED_KEY = 'lidd_damaged_notice';
+let damagedNotice = false;
+export function hasDamagedNotice(): boolean { return damagedNotice; }
+export function clearDamagedNotice(): void {
+  damagedNotice = false;
+  void Preferences.remove({ key: DAMAGED_KEY }).catch(() => {});
+}
+
 async function moveAside(path: string): Promise<boolean> {
   const to = `${FOLDER}/diary.damaged-${Date.now()}.json`;
   try {
@@ -267,6 +278,12 @@ export async function initStore(): Promise<void> {
   // (Not after moving a damaged file aside: that file is kept, so a fresh
   // one can't overwrite anything.)
   const lostWithEmptyMirror = !file && !unreadable && !movedAside && mirror.size === 0 && made;
+  if (movedAside && !file && mirror.size === 0) {
+    void Preferences.set({ key: DAMAGED_KEY, value: '1' }).catch(() => {});
+    damagedNotice = true;
+  } else {
+    try { damagedNotice = (await Preferences.get({ key: DAMAGED_KEY })).value === '1'; } catch { /* none */ }
+  }
 
   if (unreadable || lostWithEmptyMirror) {
     // There is (or was) a diary file we can't read now. Don't touch it.
