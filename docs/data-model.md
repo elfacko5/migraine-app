@@ -21,7 +21,7 @@ interface Attack {
   end: string | null;   // null = ongoing
   triggers: string[];
   notificationConfig: NotificationConfig;
-  updatedAt?: string;   // last-write-wins key for sync
+  updatedAt?: string;   // last write (was the sync key; kept for exports)
 }
 ```
 
@@ -29,7 +29,7 @@ interface Attack {
 - `notification_no_change`: first-class source for plateau analytics (`longestPlateauMinutes`, `hasMedicationNonResponse`).
 - **Stored snapshots are never rewritten.** `AttackDetail`'s timeline is the record of what was logged.
 
-### localStorage keys
+### `hd_` keys
 
 | Key | Type | Description |
 |-----|------|-------------|
@@ -41,15 +41,17 @@ interface Attack {
 | `hd_text_scale` / `hd_theme` / `hd_attack_mode` / `hd_brightness` / `hd_font` | settings | UI preferences |
 | `hd_attack_mode_auto` / `hd_system_text` | `boolean` | Auto attack mode / follow iPhone text size |
 
-All reads/writes through hooks (`useAttacks`, `useUserPrefs`, `useMedications`, `useSettings`). **`RETIRED_ENTRIES`** (`src/utils/retired.ts`) is the only way to remove a junk entry — applied on every list path including post-union sync, and in stats aggregates. Export/import via `src/utils/backup.ts`.
+All reads/writes through hooks (`useAttacks`, `useUserPrefs`, `useMedications`, `useSettings`, `useHit6`), and the hooks through **`store`** (`src/lib/store.ts`) — never `localStorage` directly for an `hd_` key. **`RETIRED_ENTRIES`** (`src/utils/retired.ts`) is the only way to remove a junk entry — applied on every list path and in stats aggregates. Export/import via `src/utils/backup.ts`; `hd_last_export` is left out of both.
 
-## Cross-device sync (Supabase, optional)
+## Where the diary lives (2026-12-02)
 
-`localStorage` authoritative for all reads. When signed in, every local write best-effort pushed to Supabase. Failure never blocks or rolls back. `SyncIndicator` surfaces errors.
+Nothing leaves the device. No account, no server: Supabase sync was removed on 2026-12-02 (`docs/decisions.md`, "The diary stays on the phone").
 
-- `supabase.ts` exports `null` if env unset (the flag every sync-aware hook checks).
-- Email-only auth with OTP code fallback (iOS Safari opens magic links in Safari, not the PWA).
-- Sync on mount **and** on `visibilitychange`/`focus` (iOS keeps backgrounded PWA alive in memory).
-- Attacks: per-id `updatedAt` last-write-wins. Lists: plain union. Medications/HIT-6: whole-list last-write-wins.
-- **New `Attack`/`Snapshot` fields pushed to Supabase need `alter table`** on existing tables.
-- Pull-on-foreground, not realtime.
+- **Native (iOS):** every `hd_` key is in `Library/lidd/diary.json` (Capacitor `Directory.Library`), which iOS keeps and includes in the phone's iCloud or computer backup. The web view's `localStorage` can be cleared by iOS, so it is only a **mirror**, written on every change.
+  - `initStore()` reads the file into memory before the first render (`main.tsx`); reads are synchronous from memory. Writes land in memory, then the mirror, then the file a moment later, one write at a time, through `diary.next.json` and a rename. Load falls back to `diary.next.json` if a crash left only that.
+  - `lidd_store_rev` (not `hd_`) counts changes in the mirror; the file carries the count it was saved at. Load takes the mirror only if it is newer (a file write failed) and non-empty. A mirror write that fails (localStorage full) drops the count, so an incomplete mirror can never win.
+  - No file yet (first launch after the change): the mirror is copied into the file and read back.
+  - Delete all data runs at boot after `initStore()`, so it removes from the file too.
+- **Browser (PWA, dev server):** `store` is plain `localStorage`. No file and no backup; Export is the only copy.
+
+Checked on the simulator (2026-12-02): an existing 47-attack diary copied across with all 10 keys identical; a change reached the file within milliseconds; with the web view's LocalStorage folder deleted, the app reopened with all 47 attacks and rebuilt the mirror.

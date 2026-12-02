@@ -8,6 +8,16 @@ import { store } from '../lib/store';
 
 const PREFIX = 'hd_';
 
+/** When Export last saved a file (2026-12-02), shown under Export as a plain
+ *  date. `hd_` so it lives in the store and goes with Delete all data; left
+ *  out of the file and of Import, since it describes this phone, not the
+ *  diary. */
+const LAST_EXPORT_KEY = 'hd_last_export';
+
+export function lastExportAt(): string | null {
+  return store.getItem(LAST_EXPORT_KEY);
+}
+
 /** The backup format this build writes and reads. A file stamped higher came
  *  from a newer Lidd and is refused rather than half-read: its keys may hold
  *  shapes this build would misread and then save over. */
@@ -28,16 +38,16 @@ const isShareCancel = (e: unknown) => /cancel/i.test(e instanceof Error ? e.mess
  * URL clicked on an `<a download>` — does nothing in a WKWebView, silently,
  * which is why Export used to do nothing in the app. **Web:** unchanged.
  *
- * Resolves when the file is saved or handed over; a dismissed share sheet is
- * not an error. The file write is deliberately outside the `try`: only an error
+ * Resolves `true` when the file is saved or handed over, `false` when the
+ * share sheet was dismissed, which is not an error. The file write is deliberately outside the `try`: only an error
  * from `Share.share` itself is examined for "cancelled", so a failed write
  * rejects straight to the caller and can never be swallowed as one. The caller
  * shows a line — a failure must never be silent again.
  */
-export async function exportData(): Promise<void> {
+export async function exportData(): Promise<boolean> {
   const data: Record<string, string> = {};
   for (const key of store.keys()) {
-    if (key.startsWith(PREFIX)) {
+    if (key.startsWith(PREFIX) && key !== LAST_EXPORT_KEY) {
       const v = store.getItem(key);
       if (v !== null) data[key] = v;
     }
@@ -57,10 +67,11 @@ export async function exportData(): Promise<void> {
     try {
       await Share.share({ title: 'Lidd backup', url: uri });
     } catch (e) {
-      if (isShareCancel(e)) return;
+      if (isShareCancel(e)) return false;
       throw e;
     }
-    return;
+    store.setItem(LAST_EXPORT_KEY, new Date().toISOString());
+    return true;
   }
 
   const blob = new Blob([json], { type: 'application/json' });
@@ -72,6 +83,8 @@ export async function exportData(): Promise<void> {
   a.click();
   a.remove();
   URL.revokeObjectURL(url);
+  store.setItem(LAST_EXPORT_KEY, new Date().toISOString());
+  return true;
 }
 
 export interface ParsedBackup {
@@ -133,7 +146,7 @@ export async function readBackupFile(file: File): Promise<ReadResult> {
 
 export function applyBackup(data: Record<string, string>): void {
   for (const [k, v] of Object.entries(data)) {
-    if (k.startsWith(PREFIX)) store.setItem(k, v);
+    if (k.startsWith(PREFIX) && k !== LAST_EXPORT_KEY) store.setItem(k, v);
   }
 }
 

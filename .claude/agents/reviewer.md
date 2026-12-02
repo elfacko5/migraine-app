@@ -1,6 +1,6 @@
 ---
 name: reviewer
-description: Independent review of a finished Lidd change before June checks it on her phone. Use after a commit that changes stored data, sync, counts or warnings, or when June says "review" or "check". Reads the diff and the rules, runs the checks, and reports defects. Never edits files.
+description: Independent review of a finished Lidd change before June checks it on her phone. Use after a commit that changes stored data, storage, counts or warnings, or when June says "review" or "check". Reads the diff and the rules, runs the checks, and reports defects. Never edits files.
 tools: Read, Grep, Glob, Bash
 model: opus
 ---
@@ -19,7 +19,7 @@ Do not read whole files you do not need.
 ## What to run
 
 - `npm run typecheck` and `npm run lint`: both must report zero.
-- `npm run med-checks` when the diff touches medications, doses, guides, warnings or sync.
+- `npm run med-checks` when the diff touches medications, doses, guides or warnings.
 
 Source nvm first: `source ~/.nvm/nvm.sh && npm run ...`
 

@@ -2680,3 +2680,19 @@ Sunny's call, from the phone. Live asked no symptoms, reliefs or Felt like (the 
 
 **The counters went too (same day, Sunny's call after review).** `classDaysInWindow`, `medicationDaysLastWindow`, `countingFor`, `countingOf` and their `ClassDays` / `DoseCounting` types fed only the Today warnings, so nothing on screen read them any more; they and their eight med-checks are removed, and `figures.mts` no longer prints them. Insights counts with `medicationDaysInWindow` / `medicationDaysByMonth`, which stay. If a per-class count is ever needed again, `git show b9baa60^:src/utils/stats.ts` has the last version.
 
+
+## The diary stays on the phone (2026-12-02)
+
+**Supabase sync removed; the diary moved from `localStorage` into a file.** The decision is the launch plan's options 1 and 2: no database, no accounts. The phone's own backup carries the diary, and Export gives a file the person can keep anywhere.
+
+**Why.** For a public release, keeping sync meant an in-app account deletion (Apple 5.1.1(v)), a privacy policy covering health data on a server, and running and securing that server alone. With nothing leaving the phone, the App Privacy answer can be "Data Not Collected". Having an app write health data to iCloud itself (iCloud Drive, CloudKit) was ruled out because Apple's 5.1.3(ii) says apps "may not store personal health information in iCloud", and Apple has not said whether that covers an app's private CloudKit database. The phone's own backup is iOS backing up the app, not the app storing anything.
+
+**Why a file.** Capacitor's docs say iOS may clear a web view's `localStorage`, and with sync gone nothing else would hold the diary. How it works is in `docs/data-model.md`, "Where the diary lives".
+
+**What went:** sign-in, Account & sync (row and page), the "Not synced since" notice, sync in the four data hooks, `lib/supabase.ts`, `lib/sync.ts`, `useAuth`, `syncNow`, `medPrefsMerge` and its 27 med-checks, `supabase/schema.sql`, `.env.local.example`, the package. Delete all data no longer signs out first. The Supabase project itself was left alone: it still holds a copy of the diary as of the last sync, and deleting it is a separate decision.
+
+**What came:** Data says where the diary is ("Everything stays on this phone, and its iCloud or computer backup includes it. Nothing is uploaded.") and shows "Last exported" and a date once there has been an export: no reminder, nothing before the first one.
+
+**Not yet checked:** a real restore from an iCloud or computer backup onto a phone. The simulator proved the copy, the writes and surviving a wiped web view, not the backup itself. That is on the launch checklist.
+
+**Revisit if** cross-device sync is ever wanted again: it needs a server and the release work above, or Apple's answer on CloudKit.

@@ -3,7 +3,8 @@ import type { FontChoice, TextScale, Theme } from '../hooks/useSettings';
 import type { Attack } from '../types';
 import { formatDatetime, formatTime, everyLabel } from '../utils/format';
 import { AttackCard } from './AttackCard';
-import { exportData, readBackupFile, applyBackup, requestDeleteAndReload, type ParsedBackup, type BackupProblem } from '../utils/backup';
+import { exportData, lastExportAt, readBackupFile, applyBackup, requestDeleteAndReload, type ParsedBackup, type BackupProblem } from '../utils/backup';
+import { Capacitor } from '@capacitor/core';
 import { StatusNotice, FileWarningMark, UpdateMark } from './StatusNotice';
 import { ConfirmDialog } from './ConfirmDialog';
 import { ProfileSubPage } from './ProfileSubPage';
@@ -688,6 +689,7 @@ export function DataPanel({ onClose, attackCount, checkInCount, medCount, remind
   const [importErr, setImportErr] = useState<BackupProblem | null>(null);
   const [pending, setPending] = useState<ParsedBackup | null>(null);
   const [exportErr, setExportErr] = useState(false);
+  const [lastExport, setLastExport] = useState<string | null>(lastExportAt);
   // Export now opens a confirm screen first (the v4 DataExport board): it names
   // what the file holds and that it isn't encrypted before anything is written.
   const [view, setView] = useState<'data' | 'export' | 'reminders'>('data');
@@ -714,8 +716,9 @@ export function DataPanel({ onClose, attackCount, checkInCount, medCount, remind
     exporting.current = true;
     setExportErr(false);
     try {
-      await exportData();
-      return true;
+      const saved = await exportData();
+      if (saved) setLastExport(lastExportAt());
+      return saved;
     } catch (e) {
       console.error('Export failed:', e);
       setExportErr(true);
@@ -832,8 +835,15 @@ export function DataPanel({ onClose, attackCount, checkInCount, medCount, remind
           />
           <p className="mt-3.5 text-sm leading-relaxed text-text-secondary">
             Save a copy of your attacks, medicines and settings to a file, or restore them on another device.
-            {' '}Everything stays on this device; nothing is uploaded.
+            {' '}{Capacitor.isNativePlatform()
+              ? 'Everything stays on this phone, and its iCloud or computer backup includes it. Nothing is uploaded.'
+              : 'Everything stays in this browser. Nothing is uploaded.'}
           </p>
+          {/* A plain date, and nothing at all before the first export: no
+              reminder, nothing that says it should have been done. */}
+          {lastExport && (
+            <p className="mt-2 text-sm text-text-secondary">Last exported {formatDatetime(lastExport)}</p>
+          )}
           {/* Amber, not the alarm colour: the data is untouched, only the file was not made. */}
           {/* The live region stays in the page and only its text comes and goes: VoiceOver often skips a region that is added already holding text. */}
           <p role="status" className="text-sm text-severity-mid empty:hidden">{exportErr ? "The backup couldn't be saved. Your data is still on this device." : ''}</p>

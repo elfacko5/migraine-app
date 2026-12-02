@@ -127,7 +127,6 @@ correctly is not the same as verifying the screen looks right; a card can be
 internally perfect and still not match the card above it. Measure with
 `getBoundingClientRect` when comparing two things that should match.
 
-**Never seed data on `localhost:5174` without checking `location.origin` and
-that no `sb-` key exists in the same call.** That origin is sync-aware: if it
-holds a Supabase session, seeded test data reaches the real diary. It has
-happened twice.
+**Never seed data on an origin without checking, in the same call, that it
+holds no real diary.** There is no sync any more (2026-12-02), but 5173, 5174
+and the simulator have each held the real diary at some point.
