@@ -1,8 +1,8 @@
 import type { Attack } from '../types';
 import { isRetired } from './retired';
 import {
-  maxSeverity, followUpReading, doseOutcomeWord,
-  FOLLOW_UP_MIN_MS, FOLLOW_UP_MAX_MS, FOLLOW_UP_TARGET_MS, type DoseOutcomeWord,
+  maxSeverity, followUpReading,
+  FOLLOW_UP_MIN_MS, FOLLOW_UP_MAX_MS, FOLLOW_UP_TARGET_MS,
 } from './stats';
 
 // Shared by UpdateAttackForm and EndAttackForm — both ask "did it help?"
@@ -33,7 +33,9 @@ export interface HelpRow {
   amount?: number;
   doseTimeIso: string;
   state: HelpRowState;
-  word?: DoseOutcomeWord;
+  /** For `answered`: the reading at the dose and the one about 2 h after. */
+  before?: number;
+  after?: number;
   peakArea: string | null;
 }
 
@@ -61,7 +63,7 @@ export function doseHelpRows(attack: Attack, nowMs: number): HelpRow[] {
     const doseMs = new Date(snaps[i].time).getTime();
     const area = peakArea(snaps[i].areas);
     if (follow) {
-      raw.push({ name, dose: med.dose, amount: med.amount, doseTimeIso: snaps[i].time, state: 'answered', word: doseOutcomeWord(before, maxSeverity(follow)), peakArea: area });
+      raw.push({ name, dose: med.dose, amount: med.amount, doseTimeIso: snaps[i].time, state: 'answered', before, after: maxSeverity(follow), peakArea: area });
       continue;
     }
     const age = nowMs - doseMs;

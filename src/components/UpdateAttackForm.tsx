@@ -283,7 +283,7 @@ export function UpdateAttackForm({ attack, symptoms, reliefs, recentMeds, medica
   const STEP_TITLES: Record<string, string> = {
     when: 'When is this update from?',
     now: 'How bad is it now?',
-    help: 'Did it help?',
+    help: 'How bad was it, about 2 hours after?',
     meds: 'Taken anything since?',
     offer: OFFER_TITLE,
     ...EXTRA_TITLES,

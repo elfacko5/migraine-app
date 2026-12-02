@@ -69,7 +69,7 @@ interface FormState {
 }
 
 /**
- * "End attack" (v4 redesign) — 5 steps (When did it end? → Did it help? →
+ * "End attack" (v4 redesign) — 5 steps (When did it end? → How bad 2 h after? →
  * How much did it stop you? → What was it like? → The two days before),
  * matching `docs/redesign-v4/screens/24-end/`. Replaces `EndAttackDialog`'s
  * single question entirely — unlike the other three logging flows there is
@@ -202,7 +202,7 @@ export function EndAttackForm({ attack, symptoms, reliefs, triggers, onAddSympto
 
   const STEP_TITLES: Record<string, string> = {
     when: 'When did it end?',
-    help: 'Did it help?',
+    help: 'How bad was it, about 2 hours after?',
     impact: 'How much did it get in the way?',
     like: 'What was it like?',
     before: 'The two days before',

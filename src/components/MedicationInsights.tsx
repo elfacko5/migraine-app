@@ -199,19 +199,16 @@ export function MedicationInsights({
                 })}
               </div>
 
-              {/* Doses, "checked at 2h" and "helped" over the months drawn
-                  above. **No days figure (Sunny, 2026-11-25):** it was the
-                  bars' own sum, so it repeated what the bars already say and
-                  cluttered the line. Doses stays — two in one day is
-                  something the bars (days) can't show.
+              {/* Doses and "checked at 2h" over the months drawn above. **No
+                  days figure (Sunny, 2026-11-25):** it was the bars' own sum.
+                  Doses stays — two in one day is something the bars (days)
+                  can't show.
 
-                  **"Helped" restored (June's call, 2026-11-24)** — the v4
-                  board only shows "checked at 2h", but dropping whether a
-                  dose worked lost real information the old card had. Kept to
-                  a bare count next to "checked at 2h", not the three-clause
-                  sentence `docs/decisions.md`'s open item parked: "doses",
-                  never "times"; a reading being absent is passive, never
-                  "didn't log it" — both carried over unchanged. */}
+                  **No "helped" count (2026-12-02).** It was the app judging
+                  whether a medicine worked, which can make software a
+                  medical device; the readings are on each attack's detail.
+                  "doses", never "times"; a reading being absent is passive,
+                  never "didn't log it". */}
               <div className="flex flex-wrap gap-x-4 gap-y-2 border-t border-bg-border pt-3 text-xs text-text-primary">
                 {/* Muted glyphs before doses and "checked at 2h", as the board's `.mstats`. */}
                 <span className="inline-flex items-center gap-1.5">
@@ -225,9 +222,6 @@ export function MedicationInsights({
                   </svg>
                   {r?.measured ? r.measured : 'none'} checked at 2h
                 </span>
-                {r && r.measured > 0 && (
-                  <span>{r.helped} helped</span>
-                )}
                 {r && r.unmeasured > 0 && (
                   <span>{r.unmeasured} {r.unmeasured === 1 ? 'dose' : 'doses'} had no reading to compare</span>
                 )}

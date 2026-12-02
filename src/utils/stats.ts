@@ -631,10 +631,8 @@ export interface MedResponse {
   measured: number;
   /** Doses with no reading in the window — the honest denominator. */
   unmeasured: number;
-  /** Median severity change at ~2h. Negative is improvement. */
+  /** Median severity change at ~2h. Negative is improvement. Not shown. */
   medianChange: number | null;
-  /** Doses where severity at least halved or fell to 3 or below. */
-  helped: number;
 }
 
 // The clinical endpoint is pain freedom or pain relief at two hours, so the
@@ -679,21 +677,16 @@ export function followUpReading(snaps: Snapshot[], i: number): Snapshot | null {
   return best?.snap ?? null;
 }
 
-/** "Helped" mirrors the trial definition of pain relief: severity at least
- *  halved, or down to mild. */
-export const doseHelped = (before: number, after: number) => after <= before / 2 || after <= 3;
+// **No "helped" verdict anywhere (2026-12-02).** The app used to decide
+// whether a dose worked (severity halved or down to 3, read out as "helped /
+// a bit / no"). Judging a treatment's effect is the interpretation that can
+// make software a medical device, so every place that said it now shows the
+// two readings instead and leaves the conclusion to the person and their
+// doctor. See docs/decisions.md, "Regulatory decisions applied".
 
-/**
- * The same two numbers, read out in the v4 flows' own warmer words (A1:
- * "helped / a bit / no") — "Helped" is exactly `doseHelped`, so Insights'
- * and Logs' counts never diverge from what a dose-outcome card says. There
- * is no fourth, stored answer: this is always computed from `before`/
- * `after`, never tapped.
- */
-export type DoseOutcomeWord = 'Helped' | 'A bit' | 'No';
-export function doseOutcomeWord(before: number, after: number): DoseOutcomeWord {
-  if (doseHelped(before, after)) return 'Helped';
-  return after < before ? 'A bit' : 'No';
+/** "Pain 7 → 3" — the reading at the dose and the one about 2 h after. */
+export function painChangeText(before: number, after: number): string {
+  return `Pain ${before > 0 ? before : '–'} → ${after}`;
 }
 
 /** `since` scopes it on the dose's own time — Insights passes
@@ -705,7 +698,7 @@ export function doseOutcomeWord(before: number, after: number): DoseOutcomeWord 
 export function medicationResponse(
   attacks: Attack[], since: number | null = null, now: number = Date.now(),
 ): MedResponse[] {
-  const acc = new Map<string, { changes: number[]; unmeasured: number; helped: number }>();
+  const acc = new Map<string, { changes: number[]; unmeasured: number }>();
 
   for (const a of attacks) {
     const snaps = a.snapshots;
@@ -714,7 +707,7 @@ export function medicationResponse(
       if (!name || isRetired(name)) continue;
       const t = new Date(snaps[i].time).getTime();
       if (t > now || (since !== null && t < since)) continue;
-      if (!acc.has(name)) acc.set(name, { changes: [], unmeasured: 0, helped: 0 });
+      if (!acc.has(name)) acc.set(name, { changes: [], unmeasured: 0 });
       const entry = acc.get(name)!;
 
       const before = maxSeverity(snaps[i]);
@@ -722,7 +715,6 @@ export function medicationResponse(
       if (!follow) { entry.unmeasured++; continue; }
       const after = maxSeverity(follow);
       entry.changes.push(after - before);
-      if (doseHelped(before, after)) entry.helped++;
     }
   }
 
@@ -733,7 +725,7 @@ export function medicationResponse(
       const medianChange = sorted.length === 0
         ? null
         : sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
-      return { name, measured: e.changes.length, unmeasured: e.unmeasured, medianChange, helped: e.helped };
+      return { name, measured: e.changes.length, unmeasured: e.unmeasured, medianChange };
     })
     .sort((a, b) => (b.measured + b.unmeasured) - (a.measured + a.unmeasured) || a.name.localeCompare(b.name));
 }
@@ -780,7 +772,8 @@ export function doseCheckIn(attack: Attack, now: number = Date.now()): CheckIn |
  * Did it help? — the first dose of each drug in one attack, against its own
  * two-hour reading. Backs the Logs row and Attack detail (v3, 2026-10-26).
  *
- * - `helped` / `not-helped`: a follow-up reading exists; `doseHelped` decides.
+ * - `measured`: a follow-up reading exists. Shown as the two numbers, never
+ *   as a verdict on the drug (2026-12-02).
  * - `pending`: no reading yet, the attack is still going and the window is
  *   still open — a fact about now, not a gap.
  * - `no-reading`: the window closed without one. Stated as absent, never as
@@ -790,7 +783,7 @@ export function doseCheckIn(attack: Attack, now: number = Date.now()): CheckIn |
  * second dose of a drug used to have no row at all.
  * Retired names are skipped, like every other medication tally.
  */
-export type DoseVerdict = 'helped' | 'not-helped' | 'pending' | 'no-reading';
+export type DoseVerdict = 'measured' | 'pending' | 'no-reading';
 
 export interface DoseOutcome {
   name: string;
@@ -816,7 +809,7 @@ export function attackDoseOutcomes(attack: Attack, now: number = Date.now()): Do
     const after = follow ? maxSeverity(follow) : null;
     const age = now - new Date(snaps[i].time).getTime();
     const verdict: DoseVerdict = after !== null
-      ? (doseHelped(before, after) ? 'helped' : 'not-helped')
+      ? 'measured'
       : attack.end === null && age < FOLLOW_UP_MAX_MS ? 'pending' : 'no-reading';
     const afterMs = follow ? new Date(follow.time).getTime() - new Date(snaps[i].time).getTime() : null;
     out.push({ name, dose: med.dose, amount: med.amount, time: snaps[i].time, verdict, before, after, afterMs });

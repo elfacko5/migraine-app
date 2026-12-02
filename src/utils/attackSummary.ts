@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import type { Attack, Medication } from '../types';
 import { NOTHING_UNUSUAL } from '../types';
-import { attackMaxSeverity, doseOutcomeWord, type DoseOutcome } from './stats';
+import { attackMaxSeverity, painChangeText, type DoseOutcome } from './stats';
 import { attackSide, SIDE_LABELS } from './laterality';
 import { unitsLabel } from './medGuardrails';
 import { resolveDose } from './medResolve';
@@ -39,12 +39,14 @@ export function beforeText(attack: Attack): string {
     || (attack.triggers.includes(NOTHING_UNUSUAL) ? 'Nothing unusual' : '');
 }
 
-/** The 2 h outcome in words, or '' when there was no reading — never
- *  "didn't help" for a dose nobody checked, and no "no 2 h reading" either
- *  (June, 2026-11-25: most doses never get one, so it was noise). */
+/** The two readings, "Pain 7 → 3, 2 h later", or '' when there was no
+ *  reading — nothing at all for a dose nobody checked (June, 2026-11-25:
+ *  most doses never get one, so it was noise). Never a verdict on the drug
+ *  (2026-12-02). */
 export function outcomeText(o: DoseOutcome): string {
   if (o.after === null) return '';
-  return { Helped: 'helped', 'A bit': 'helped a bit', No: 'didn’t help' }[doseOutcomeWord(o.before, o.after)];
+  const hours = o.afterMs === null ? null : Math.round(o.afterMs / 3_600_000);
+  return `${painChangeText(o.before, o.after)}${hours ? `, ${hours} h later` : ''}`;
 }
 
 /** "1 tablet" when an amount was logged, else the dose text as recorded. */

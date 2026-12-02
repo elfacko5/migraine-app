@@ -50,7 +50,7 @@ export function AttackEndedSummary({ attack, onOpenEntry, onDone }: {
   const rows: SummaryRow[] = [
     { key: 'ended', label: 'Ended', value: ended },
     { key: 'worst', label: 'Worst', value: worstText(attack) },
-    // "Sumatriptan 50 mg" → "Helped a bit"; "Treo 500/50 mg × 2" → …
+    // "Sumatriptan 50 mg" → "Pain 7 → 3, 2 h later"; "Treo 500/50 mg × 2" → …
     // With no 2 h reading there is no outcome to put on the right, so the
     // dose moves into the value under a "Medication" label (as on the past
     // attack summary) — a name beside an empty value read as a gap and gave

@@ -1,15 +1,17 @@
 import { formatTime } from '../utils/format';
 import { sevTextClass } from '../utils/severity';
 import type { HelpRow } from '../utils/doseOutcomes';
+import { painChangeText } from '../utils/stats';
 
 /**
- * One already-logged dose's "did it help?" row, shared by `UpdateAttackForm`
- * and `EndAttackForm`. `answered` just reads back `doseOutcomeWord`;
+ * One already-logged dose's 2-hour reading row, shared by `UpdateAttackForm`
+ * and `EndAttackForm`. `answered` reads back the two numbers, never a
+ * verdict (2026-12-02);
  * `too-soon` is informational, not a choice; `ask` reuses `MedicationEntry`'s
  * own follow-up slider shape so the two mechanisms read as one thing, not
  * two. There is deliberately no Yes/A bit/No tap here — `docs/redesign-v4-diff.md`
  * A1 rejected a stored verdict, so this always collects a severity reading
- * instead, which `doseOutcomeWord` turns back into words once saved.
+ * instead.
  */
 export function DoseOutcomeRow({ row, value, onChange }: {
   row: HelpRow;
@@ -23,7 +25,9 @@ export function DoseOutcomeRow({ row, value, onChange }: {
     return (
       <div className="flex items-center justify-between gap-3 rounded-control bg-bg-raised p-3">
         <span className="text-sm text-text-primary">{label}</span>
-        <span className="text-sm font-medium text-accent-light">{row.word}</span>
+        <span className="text-sm font-medium tabular-nums text-text-primary">
+          {row.before !== undefined && row.after !== undefined ? painChangeText(row.before, row.after) : ''}
+        </span>
       </div>
     );
   }

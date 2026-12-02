@@ -488,7 +488,6 @@ function DoseRow({ outcome: o, attack, medications, letter }: {
         <div className="ml-auto text-right">
           <p className="whitespace-nowrap text-sm font-medium tabular-nums text-text-primary">{pain}</p>
           {under && <p className="whitespace-nowrap text-xs text-text-secondary">{under}</p>}
-          {o.verdict === 'helped' && <p className="text-xs font-medium text-accent-light">helped</p>}
         </div>
       </div>
     </li>

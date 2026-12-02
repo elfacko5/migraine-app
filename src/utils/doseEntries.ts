@@ -22,7 +22,7 @@ export interface DoseEntry {
    *  "not answered", never "no pain" — same rule as `LogForm`'s own single-
    *  dose follow-up, generalised to any dose entry of any medicine. Saved as
    *  an ordinary `Snapshot` at dose + 2h, never a stored "helped" verdict:
-   *  `followUpReading`/`doseHelped` (stats.ts) read it back the same way
+   *  `followUpReading` (stats.ts) reads it back the same way
    *  they already read a live attack's own two-hour reading. */
   followUp: number | null;
 }
