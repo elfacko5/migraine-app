@@ -17,6 +17,7 @@
 import { Capacitor } from '@capacitor/core';
 import { Directory, Encoding, Filesystem } from '@capacitor/filesystem';
 import { Preferences } from '@capacitor/preferences';
+import { DATA_VERSION, DATA_VERSION_KEY, migrateData } from '../utils/dataFormat';
 
 const DIR = Directory.Library;
 const FOLDER = 'lidd';
@@ -180,6 +181,42 @@ export function isStoreLocked(): boolean {
   return fileLocked;
 }
 
+/** Set when the diary on this phone was saved by a newer Lidd. Nothing may
+ *  render or write then (`main.tsx`). */
+let newerFile = false;
+
+/**
+ * Brings the diary up to this build's data version, after `initStore` and
+ * before anything renders. `'newer'` means a newer Lidd wrote it: leave it
+ * alone. On the phone the old file is copied aside before a migration runs.
+ * A step that throws changes nothing, since every step runs before any write.
+ */
+export async function upgradeData(): Promise<'ready' | 'newer'> {
+  if (newerFile) return 'newer';
+  const data: Record<string, string> = {};
+  for (const k of store.keys()) {
+    const v = k.startsWith('hd_') ? store.getItem(k) : null;
+    if (v !== null) data[k] = v;
+  }
+  // An empty diary has nothing to migrate and is simply current.
+  if (Object.keys(data).length === 0) return 'ready';
+  const result = migrateData(data);
+  if (result.kind === 'newer') { fileLocked = true; return 'newer'; }
+  if (result.kind === 'current') {
+    if (!(DATA_VERSION_KEY in data) && !fileLocked) store.setItem(DATA_VERSION_KEY, String(DATA_VERSION));
+    return 'ready';
+  }
+  if (native && !fileLocked) {
+    await Filesystem.writeFile({
+      path: `${FOLDER}/diary.before-v${DATA_VERSION}.json`, directory: DIR, encoding: Encoding.UTF8, recursive: true,
+      data: JSON.stringify({ format: FORMAT, rev, savedAt: new Date().toISOString(), data }),
+    });
+  }
+  for (const k of Object.keys(data)) if (!(k in result.data)) store.removeItem(k);
+  for (const [k, v] of Object.entries(result.data)) if (data[k] !== v) store.setItem(k, v);
+  return 'ready';
+}
+
 async function writeNow(): Promise<void> {
   if (!cache || fileLocked) return;
   const body: DiaryFile = { format: FORMAT, rev, savedAt: new Date().toISOString(), data: Object.fromEntries(cache) };
@@ -285,6 +322,14 @@ export async function initStore(): Promise<void> {
     damagedNotice = true;
   } else {
     try { damagedNotice = (await Preferences.get({ key: DAMAGED_KEY })).value === '1'; } catch { /* none */ }
+  }
+
+  if (file && file.format > FORMAT) {
+    // A newer Lidd's file: read nothing from it, write nothing over it.
+    newerFile = true;
+    fileLocked = true;
+    cache = new Map();
+    return;
   }
 
   if (unreadable || lostWithEmptyMirror) {

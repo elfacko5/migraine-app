@@ -3,7 +3,7 @@ import type { FontChoice, TextScale, Theme } from '../hooks/useSettings';
 import type { Attack } from '../types';
 import { formatDatetime, formatTime, everyLabel } from '../utils/format';
 import { AttackCard } from './AttackCard';
-import { exportData, lastExportAt, readBackupFile, applyBackup, requestDeleteAndReload, type ParsedBackup, type BackupProblem } from '../utils/backup';
+import { exportData, lastExportAt, readBackupFile, IMPORTED_FLAG, applyBackup, requestDeleteAndReload, type ParsedBackup, type BackupProblem } from '../utils/backup';
 import { Capacitor } from '@capacitor/core';
 import { clearDamagedNotice, flushStore, hasDamagedNotice } from '../lib/store';
 import { StatusNotice, FileWarningMark, UpdateMark } from './StatusNotice';
@@ -739,6 +739,10 @@ export function DataPanel({ onClose, attackCount, checkInCount, medCount, remind
   // what the file holds and that it isn't encrypted before anything is written.
   const [view, setView] = useState<'data' | 'export' | 'reminders'>('data');
   const exporting = useRef(false);
+  const [saving, setSaving] = useState(false);
+  const [justSaved, setJustSaved] = useState(false);
+  const [importing, setImporting] = useState(false);
+  const [importFailed, setImportFailed] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   // Locked from the tap until the reload.
   const [deleting, setDeleting] = useState(false);
@@ -759,10 +763,12 @@ export function DataPanel({ onClose, attackCount, checkInCount, medCount, remind
     // ("Can't share while sharing is in progress") and show a false failure.
     if (exporting.current) return false;
     exporting.current = true;
+    setSaving(true);
+    setJustSaved(false);
     setExportErr(false);
     try {
       const saved = await exportData();
-      if (saved) setLastExport(lastExportAt());
+      if (saved) { setLastExport(lastExportAt()); setJustSaved(true); }
       return saved;
     } catch (e) {
       console.error('Export failed:', e);
@@ -770,6 +776,7 @@ export function DataPanel({ onClose, attackCount, checkInCount, medCount, remind
       return false;
     } finally {
       exporting.current = false;
+      setSaving(false);
     }
   }
 
@@ -778,6 +785,7 @@ export function DataPanel({ onClose, attackCount, checkInCount, medCount, remind
     e.target.value = ''; // allow re-picking the same file
     if (!file) return;
     setImportErr(null);
+    setImportFailed(false);
     const res = await readBackupFile(file);
     if (res.ok) setPending(res.backup);
     else setImportErr(res.problem);
@@ -798,9 +806,10 @@ export function DataPanel({ onClose, attackCount, checkInCount, medCount, remind
             <button
               type="button"
               className="btn-primary btn-inline w-full"
+              disabled={saving}
               onClick={async () => { if (await doExport()) setView('data'); }}
             >
-              Save file
+              {saving ? 'Saving…' : 'Save file'}
             </button>
           </div>
         }
@@ -851,6 +860,20 @@ export function DataPanel({ onClose, attackCount, checkInCount, medCount, remind
             Nothing was changed. A backup is the .json file from Export, named lidd-backup and a date.
           </StatusNotice>
         )}
+        {importErr === 'damaged' && (
+          <StatusNotice
+            icon={<FileWarningMark />}
+            title="This backup is incomplete or damaged"
+            action={{ label: 'Choose another file', onClick: () => fileRef.current?.click() }}
+          >
+            Nothing was changed. If you have another copy of the backup, try that one.
+          </StatusNotice>
+        )}
+        {importFailed && (
+          <StatusNotice icon={<FileWarningMark />} title="The backup couldn’t be imported">
+            Your diary is as it was.
+          </StatusNotice>
+        )}
         {importErr === 'newer' && (
           <StatusNotice icon={<UpdateMark />} title="This backup is from a newer Lidd">
             Update Lidd, then import it again. Nothing was changed.
@@ -895,6 +918,7 @@ export function DataPanel({ onClose, attackCount, checkInCount, medCount, remind
           </p>
           {/* A plain date, and nothing at all before the first export: no
               reminder, nothing that says it should have been done. */}
+          <p role="status" className="mt-2 text-sm text-text-primary empty:hidden">{justSaved ? 'Backup file saved.' : ''}</p>
           {lastExport && (
             <p className="mt-2 text-sm text-text-secondary">Last exported {formatDatetime(lastExport)}</p>
           )}
@@ -938,19 +962,28 @@ export function DataPanel({ onClose, attackCount, checkInCount, medCount, remind
         title="Import this backup?"
         message={
           pending
-            ? `This replaces the data on this device with the backup (${pending.attacks} attack${pending.attacks === 1 ? '' : 's'}). Export a backup first if you want to keep what's here.`
+            ? `This replaces everything in Lidd on this device with the backup (${pending.attacks} attack${pending.attacks === 1 ? '' : 's'}). Export a backup first if you want to keep what’s here.`
             : ''
         }
-        confirmLabel="Import & reload"
-        onCancel={() => setPending(null)}
+        confirmLabel={importing ? 'Importing…' : 'Import'}
+        onCancel={() => { if (!importing) setPending(null); }}
         onConfirm={async () => {
-          if (pending) {
-            applyBackup(pending.data);
-            clearDamagedNotice();
-            // Into the file before the reload, not left to the mirror.
-            await flushStore().catch(() => {});
-            window.location.reload();
+          if (!pending || importing) return;
+          setImporting(true);
+          try {
+            applyBackup(pending.data, cancelNotification);
+          } catch (e) {
+            console.error('Import failed:', e);
+            setImporting(false);
+            setPending(null);
+            setImportFailed(true);
+            return;
           }
+          clearDamagedNotice();
+          try { sessionStorage.setItem(IMPORTED_FLAG, String(pending.attacks)); } catch { /* no message */ }
+          // Into the file before the reload, not left to the mirror.
+          await flushStore().catch(() => {});
+          window.location.reload();
         }}
       />
     </ProfileSubPage>

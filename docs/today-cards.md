@@ -93,3 +93,7 @@ Attack-free: `AttackFreeCard` with greeting + headline "X days attack-free" (lar
 - ~~**At 70% a bar turns amber and gains a triangle before the figure**: never colour alone. VoiceOver reads "Triptan days, 7 of 10, close to the guideline".~~ (removed with the card)
 - ~~**A drug with no type is named under the bars** ("Rizatriptan has no type set, so it isn't counted here.") with a "Set type" link to My medications. The link sits outside the card's button, since a button can't hold another. The rest of the card opens Insights.~~ (removed with the card)
 - ~~**A user-entered `maxDaysPerMonth` never moves a class bar.** It belongs to that drug's own warning.~~ (no warning on Today since 2026-11-30)
+
+## Keeping the diary safe (`KeepSafeCard`, 2026-12-03)
+
+At most one card, only between attacks and never in attack mode; the rule is `utils/keepSafe.ts`. In a browser tab with a diary: add to Home Screen (it warns the Home Screen app may start empty). Otherwise: save a copy, after 10 new attacks or 30 days with something new since the last export. "Not now" puts either off for 30 days. Copy states facts, never that something was missed.

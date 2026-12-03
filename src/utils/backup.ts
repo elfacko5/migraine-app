@@ -5,6 +5,7 @@ import { Capacitor } from '@capacitor/core';
 import { Directory, Encoding, Filesystem } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
 import { store } from '../lib/store';
+import { DATA_VERSION, DATA_VERSION_KEY, findBrokenKey, migrateData } from './dataFormat';
 
 const PREFIX = 'hd_';
 
@@ -13,6 +14,12 @@ const PREFIX = 'hd_';
  *  out of the file and of Import, since it describes this phone, not the
  *  diary. */
 const LAST_EXPORT_KEY = 'hd_last_export';
+
+/** When a reminder card on Today was last put off. About this phone, like the
+ *  export date: never exported or imported. */
+export const BACKUP_SNOOZE_KEY = 'hd_backup_snooze';
+export const INSTALL_SNOOZE_KEY = 'hd_install_snooze';
+const THIS_PHONE_ONLY = [LAST_EXPORT_KEY, BACKUP_SNOOZE_KEY, INSTALL_SNOOZE_KEY];
 
 export function lastExportAt(): string | null {
   return store.getItem(LAST_EXPORT_KEY);
@@ -47,11 +54,13 @@ const isShareCancel = (e: unknown) => /cancel/i.test(e instanceof Error ? e.mess
 export async function exportData(): Promise<boolean> {
   const data: Record<string, string> = {};
   for (const key of store.keys()) {
-    if (key.startsWith(PREFIX) && key !== LAST_EXPORT_KEY) {
+    if (key.startsWith(PREFIX) && !THIS_PHONE_ONLY.includes(key)) {
       const v = store.getItem(key);
       if (v !== null) data[key] = v;
     }
   }
+
+  data[DATA_VERSION_KEY] = String(DATA_VERSION);
 
   const payload = {
     app: 'migraine-tracker',
@@ -95,8 +104,9 @@ export interface ParsedBackup {
 /** Why a file was refused. The Data page words each one (2026-11-26); the
  *  reasons stay codes here so the copy lives with the screen.
  *  - `not-backup`: not JSON, not an object, or no `hd_` keys in it.
- *  - `newer`: a Lidd backup stamped with a format this build doesn't know. */
-export type BackupProblem = 'not-backup' | 'newer';
+ *  - `newer`: a Lidd backup stamped with a format this build doesn't know.
+ *  - `damaged`: a backup whose contents aren't what Lidd writes. */
+export type BackupProblem = 'not-backup' | 'newer' | 'damaged';
 
 type ReadResult = { ok: true; backup: ParsedBackup } | { ok: false; problem: BackupProblem };
 
@@ -126,29 +136,62 @@ export async function readBackupFile(file: File): Promise<ReadResult> {
   }
 
   const entries = Object.entries(rawCandidate).filter(([k]) => k.startsWith(PREFIX));
-  if (entries.length === 0) {
+  // Import replaces everything, so a file has to be a whole backup: Lidd's own
+  // wrapper, or at least a list of attacks.
+  const ours = obj?.app === 'migraine-tracker';
+  if (entries.length === 0 || (!ours && !entries.some(([k]) => k === 'hd_attacks'))) {
     return { ok: false, problem: 'not-backup' };
   }
 
-  const data: Record<string, string> = {};
+  let data: Record<string, string> = {};
   for (const [k, v] of entries) data[k] = typeof v === 'string' ? v : JSON.stringify(v);
 
-  let attacks = 0;
+  // Brought up to date before it is checked, all before anything is written.
   try {
-    const arr = JSON.parse(data['hd_attacks'] ?? '[]');
-    if (Array.isArray(arr)) attacks = arr.length;
+    const result = migrateData(data);
+    if (result.kind === 'newer') return { ok: false, problem: 'newer' };
+    if (result.kind === 'migrated') data = result.data;
   } catch {
-    /* ignore */
+    return { ok: false, problem: 'damaged' };
   }
+  if (findBrokenKey(data) !== null) return { ok: false, problem: 'damaged' };
+
+  const attacks = (JSON.parse(data['hd_attacks'] ?? '[]') as unknown[]).length;
 
   return { ok: true, backup: { data, attacks } };
 }
 
-export function applyBackup(data: Record<string, string>): void {
-  for (const [k, v] of Object.entries(data)) {
-    if (k.startsWith(PREFIX) && k !== LAST_EXPORT_KEY) store.setItem(k, v);
+/**
+ * **Import replaces.** Every `hd_` key not in the file goes, so what is left is
+ * the backup and nothing from before it (only this phone's own export date and
+ * put-off reminders stay). Reminders for the attacks being replaced are
+ * cancelled. If a write fails part way, the old values are put back.
+ */
+export function applyBackup(data: Record<string, string>, cancelReminder: (attackId: number) => void): void {
+  const old = new Map<string, string>();
+  for (const k of store.keys()) {
+    const v = k.startsWith(PREFIX) && !THIS_PHONE_ONLY.includes(k) ? store.getItem(k) : null;
+    if (v !== null) old.set(k, v);
   }
+  const incoming = Object.entries(data).filter(([k]) => k.startsWith(PREFIX) && !THIS_PHONE_ONLY.includes(k));
+  try {
+    for (const k of old.keys()) if (!(k in data)) store.removeItem(k);
+    for (const [k, v] of incoming) store.setItem(k, v);
+    store.setItem(DATA_VERSION_KEY, String(DATA_VERSION));
+  } catch (err) {
+    for (const [k] of incoming) if (!old.has(k)) store.removeItem(k);
+    for (const [k, v] of old) store.setItem(k, v);
+    throw err;
+  }
+  try {
+    const before = JSON.parse(old.get('hd_attacks') ?? '[]') as { id?: unknown }[];
+    for (const a of before) if (typeof a?.id === 'number') cancelReminder(a.id);
+  } catch { /* unreadable list: nothing to cancel */ }
 }
+
+/** Set before the reload that follows an import, so the fresh page can say it
+ *  worked. Holds the attack count. */
+export const IMPORTED_FLAG = 'lidd_imported';
 
 /** Set by `runPendingDelete` for `App` to show the "deleted" message on the
  *  fresh page. sessionStorage, not `hd_`: it must survive the reload but

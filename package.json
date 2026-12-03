@@ -11,6 +11,7 @@
     "contrast": "node_modules/code-ds/node_modules/.bin/tsx node_modules/code-ds/scripts/contrast-check.ts --app src/contrast.json",
     "preview": "vite preview",
     "ios": "vite build && cap copy ios",
+    "data-checks": "TZ=UTC tsx scripts/data-checks/upgrade.mts",
     "med-checks": "TZ=UTC tsx scripts/med-checks/checks.mts",
     "med-m3": "TZ=UTC tsx scripts/med-checks/m3.mts"
   },

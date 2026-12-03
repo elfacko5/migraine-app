@@ -41,6 +41,7 @@ import { UpdateAttackForm } from './components/UpdateAttackForm';
 import { OngoingAttackBanner } from './components/OngoingAttackBanner';
 import { AttackFreeCard } from './components/AttackFreeCard';
 import { TodaySummary } from './components/TodaySummary';
+import { KeepSafeCard } from './components/KeepSafeCard';
 import { WeekCard } from './components/WeekCard';
 import { CheckInCard } from './components/CheckInCard';
 import { AttackDetail } from './components/AttackDetail';
@@ -55,7 +56,7 @@ import { GuidesView } from './components/GuidesView';
 import { EditMedicationForm } from './components/EditMedicationForm';
 import { AddMedicationWizard } from './components/AddMedicationWizard';
 import { Toast } from './components/Toast';
-import { DELETED_FLAG } from './utils/backup';
+import { IMPORTED_FLAG, DELETED_FLAG } from './utils/backup';
 import { AttackModePill } from './components/AttackModePill';
 import { BrightnessOverlay } from './components/BrightnessOverlay';
 
@@ -118,11 +119,13 @@ export default function App() {
   const [toastMessage, setToastMessage] = useState<string | null>(() => {
     try {
       if (sessionStorage.getItem(DELETED_FLAG)) return 'All data on this phone was deleted.';
+      const imported = sessionStorage.getItem(IMPORTED_FLAG);
+      if (imported !== null) return `Backup imported. ${imported} attack${imported === '1' ? '' : 's'}.`;
     } catch { /* no sessionStorage: no message */ }
     return null;
   });
   useEffect(() => {
-    try { sessionStorage.removeItem(DELETED_FLAG); } catch { /* nothing to clear */ }
+    try { sessionStorage.removeItem(DELETED_FLAG); sessionStorage.removeItem(IMPORTED_FLAG); } catch { /* nothing to clear */ }
   }, []);
   // The edit form's own answer to a close request (Escape, the backdrop).
   const editCloseRef = useRef<(() => void) | null>(null);
@@ -679,6 +682,12 @@ export default function App() {
             {/* No HIT-6 prompt (2026-12-02): HIT-6 is a licensed
                 questionnaire, removed for v1. Its stored answers stay in
                 `hd_hit6` and in exports. */}
+
+            {/* Keeping the diary safe: only between attacks, never in
+                attack mode. */}
+            {!ongoingAttack && !attackMode && (
+              <KeepSafeCard attacks={attacks} onExport={() => setProfileSheet('data')} />
+            )}
 
             {!ongoingAttack && !lastAttackEnd && (
               // Built as Logs' own empty state (`HistoryView`, v4 "LogsEmptyDark")
