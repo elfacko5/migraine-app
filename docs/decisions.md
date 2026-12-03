@@ -2720,3 +2720,9 @@ Sunny's call, from the phone. Live asked no symptoms, reliefs or Felt like (the 
 ## Wording pass: report, don't conclude (2026-12-03)
 
 One read of the user-facing strings for anything that concludes about health or advises: Insights' notes and section captions, the medication card and Guides, Today's cards, the log/update/end flows, the widget, notification actions and the Siri dialog. **Nothing needed changing** after the 2026-12-02 removals. What remains states counts and the guideline number, says what a figure does and doesn't count ("This counts use, not whether it helped", "Not something shown to bring one on"), and points to a doctor or pharmacist ("worth raising with your doctor rather than acting on alone", "Check these with your doctor"). Guides' "Guideline days a month before overuse can start" stays: it is the guideline itself, which Sunny kept.
+
+## Light mode ships in v1 (2026-12-03)
+
+**Sunny: light mode before launch.** It was already built (the light palette in `docs/palette.md`, the roles in `src/theme.css`, the hand-mirrored SVG/Recharts colours reading `useUiTheme`, Display's Light/Dark control). Checked on the simulator in light: Today including the hero artwork, Logs and the severity tiles, Attack detail and its pain chart, Insights (bars, the head heat map from 1× to 25×, the medication card), Settings and Display. Nothing needed fixing. Not looked at in light this time: every wizard step, the sheets' dialogs, the toast.
+
+**The widget stays dark** in both app themes, as its own comment says: it gets none of the app's protections (no dimming, no attack mode), so it sits at the quiet end on its own. Revisit only if a light home screen makes it look wrong on a real phone.
