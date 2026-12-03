@@ -23,7 +23,7 @@ interface PresentOptions {
 }
 
 interface LiddDatePickerPlugin {
-  present(options: PresentOptions): Promise<{ value: string }>;
+  present(options: PresentOptions & { theme?: 'light' | 'dark' | 'attack' }): Promise<{ value: string }>;
 }
 
 const plugin = registerPlugin<LiddDatePickerPlugin>('LiddDatePicker');
@@ -38,7 +38,11 @@ export const hasNativeDatePicker = () => Capacitor.isNativePlatform();
  */
 export async function presentNativeDatePicker(options: PresentOptions): Promise<string | null> {
   try {
-    const { value } = await plugin.present(options);
+    // The app's own theme, not the phone's: light mode is a choice in
+    // Display, and attack mode is dark whatever the phone says.
+    const theme = document.documentElement.dataset.theme === 'light' ? 'light'
+      : document.documentElement.dataset.theme === 'attack' ? 'attack' : 'dark';
+    const { value } = await plugin.present({ ...options, theme });
     return value ?? null;
   } catch (err) {
     console.error('Native date picker unavailable', err);

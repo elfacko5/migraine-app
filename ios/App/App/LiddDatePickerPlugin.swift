@@ -53,6 +53,7 @@ public class LiddDatePickerPlugin: CAPPlugin, CAPBridgedPlugin {
             call.reject("Must provide a value as yyyy-MM-ddTHH:mm")
             return
         }
+        let theme = call.getString("theme") ?? "dark"
         let min = call.getString("min").flatMap { LiddDatePickerPlugin.format.date(from: $0) }
         let max = call.getString("max").flatMap { LiddDatePickerPlugin.format.date(from: $0) }
 
@@ -63,7 +64,7 @@ public class LiddDatePickerPlugin: CAPPlugin, CAPBridgedPlugin {
             }
             let picker = LiddDatePickerViewController(
                 mode: mode == "datetime" ? .dateAndTime : .time,
-                date: date, min: min, max: max
+                date: date, min: min, max: max, theme: theme
             ) { picked in
                 call.resolve(["value": LiddDatePickerPlugin.format.string(from: picked)])
             }
@@ -76,9 +77,11 @@ private final class LiddDatePickerViewController: UIViewController {
     private let picker = UIDatePicker()
     private let card = UIView()
     private let onDone: (Date) -> Void
+    private let theme: String
 
-    init(mode: UIDatePicker.Mode, date: Date, min: Date?, max: Date?, onDone: @escaping (Date) -> Void) {
+    init(mode: UIDatePicker.Mode, date: Date, min: Date?, max: Date?, theme: String, onDone: @escaping (Date) -> Void) {
         self.onDone = onDone
+        self.theme = theme
         super.init(nibName: nil, bundle: nil)
         picker.datePickerMode = mode
         // The wheel, not the compact/inline styles — a compact picker would
@@ -96,11 +99,12 @@ private final class LiddDatePickerViewController: UIViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        // The app is dark-only (`color-scheme: dark` globally), and a system
+        // Follows the app's theme, never the phone's (2026-12-03): a system
         // picker following a light device would be the brightest thing on a
-        // screen the palette works to keep quiet.
-        overrideUserInterfaceStyle = .dark
-        view.backgroundColor = UIColor(white: 0, alpha: 0.45)
+        // dark screen, and a dark one sat like a hole in light mode.
+        let light = theme == "light"
+        overrideUserInterfaceStyle = light ? .light : .dark
+        view.backgroundColor = UIColor(white: 0, alpha: light ? 0.3 : 0.45)
 
         // Tapping the backdrop is the only way out, by design. `cancelsTouchesInView`
         // stays true so a tap that lands on the card itself never reaches this.
@@ -108,10 +112,13 @@ private final class LiddDatePickerViewController: UIViewController {
         tap.delegate = self
         view.addGestureRecognizer(tap)
 
-        // Mirrors --color-bg-surface (#262421). The palette is copied by hand
-        // here for the same reason the widget copies it: this is not the web
-        // build and cannot read a CSS variable.
-        card.backgroundColor = UIColor(red: 0x26 / 255, green: 0x24 / 255, blue: 0x21 / 255, alpha: 1)
+        // Mirrors --color-surface-raised per theme (src/theme.css): dark
+        // #262421, light #ece7dd, attack #1e1e17. Copied by hand for the same
+        // reason the widget copies it: this is not the web build and cannot
+        // read a CSS variable.
+        let rgb: (CGFloat, CGFloat, CGFloat) = light ? (0xec, 0xe7, 0xdd)
+            : theme == "attack" ? (0x1e, 0x1e, 0x17) : (0x26, 0x24, 0x21)
+        card.backgroundColor = UIColor(red: rgb.0 / 255, green: rgb.1 / 255, blue: rgb.2 / 255, alpha: 1)
         card.layer.cornerRadius = 16
         card.layer.maskedCorners = [.layerMinXMinYCorner, .layerMaxXMinYCorner]
         card.translatesAutoresizingMaskIntoConstraints = false
