@@ -42,7 +42,7 @@ initStore().finally(async () => {
   await flushStore().catch(() => {});
   createRoot(document.getElementById('root')!).render(
     <StrictMode>
-      {state === 'ready' ? <App /> : <UpdateNeeded failed={state === 'failed'} />}
+      {state === 'ready' ? <App /> : <UpdateNeeded reason={state} />}
     </StrictMode>
   );
 });

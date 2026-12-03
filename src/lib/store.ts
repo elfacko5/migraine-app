@@ -17,7 +17,7 @@
 import { Capacitor } from '@capacitor/core';
 import { Directory, Encoding, Filesystem } from '@capacitor/filesystem';
 import { Preferences } from '@capacitor/preferences';
-import { DATA_VERSION, DATA_VERSION_KEY, migrateData } from '../utils/dataFormat';
+import { DATA_VERSION, DATA_VERSION_KEY, migrateData, writeMigrated } from '../utils/dataFormat';
 
 const DIR = Directory.Library;
 const FOLDER = 'lidd';
@@ -191,7 +191,7 @@ let newerFile = false;
  * alone. On the phone the old file is copied aside before a migration runs.
  * A step that throws changes nothing, since every step runs before any write.
  */
-export async function upgradeData(): Promise<'ready' | 'newer'> {
+export async function upgradeData(): Promise<'ready' | 'newer' | 'locked'> {
   if (newerFile) return 'newer';
   const data: Record<string, string> = {};
   for (const k of store.keys()) {
@@ -206,14 +206,16 @@ export async function upgradeData(): Promise<'ready' | 'newer'> {
     if (!(DATA_VERSION_KEY in data) && !fileLocked) store.setItem(DATA_VERSION_KEY, String(DATA_VERSION));
     return 'ready';
   }
-  if (native && !fileLocked) {
+  // The file can't be read yet: migrating the mirror now would later replace
+  // the file with no copy taken. Wait; `initStore`'s retry reloads once it reads.
+  if (fileLocked) return 'locked';
+  if (native) {
     await Filesystem.writeFile({
       path: `${FOLDER}/diary.before-v${DATA_VERSION}.json`, directory: DIR, encoding: Encoding.UTF8, recursive: true,
       data: JSON.stringify({ format: FORMAT, rev, savedAt: new Date().toISOString(), data }),
     });
   }
-  for (const k of Object.keys(data)) if (!(k in result.data)) store.removeItem(k);
-  for (const [k, v] of Object.entries(result.data)) if (data[k] !== v) store.setItem(k, v);
+  writeMigrated(store, data, result.data);
   return 'ready';
 }
 

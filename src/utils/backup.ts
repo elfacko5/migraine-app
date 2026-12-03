@@ -5,7 +5,7 @@ import { Capacitor } from '@capacitor/core';
 import { Directory, Encoding, Filesystem } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
 import { store } from '../lib/store';
-import { DATA_VERSION, DATA_VERSION_KEY, findBrokenKey, migrateData } from './dataFormat';
+import { DATA_VERSION, DATA_VERSION_KEY, findBrokenKey, migrateData, remindersToCancel } from './dataFormat';
 
 const PREFIX = 'hd_';
 
@@ -164,8 +164,8 @@ export async function readBackupFile(file: File): Promise<ReadResult> {
 /**
  * **Import replaces.** Every `hd_` key not in the file goes, so what is left is
  * the backup and nothing from before it (only this phone's own export date and
- * put-off reminders stay). Reminders for the attacks being replaced are
- * cancelled. If a write fails part way, the old values are put back.
+ * put-off reminders stay). Reminders are cancelled for attacks the backup
+ * doesn't bring back as ongoing (`remindersToCancel`). If a write fails part way, the old values are put back.
  */
 export function applyBackup(data: Record<string, string>, cancelReminder: (attackId: number) => void): void {
   const old = new Map<string, string>();
@@ -183,10 +183,7 @@ export function applyBackup(data: Record<string, string>, cancelReminder: (attac
     for (const [k, v] of old) store.setItem(k, v);
     throw err;
   }
-  try {
-    const before = JSON.parse(old.get('hd_attacks') ?? '[]') as { id?: unknown }[];
-    for (const a of before) if (typeof a?.id === 'number') cancelReminder(a.id);
-  } catch { /* unreadable list: nothing to cancel */ }
+  for (const id of remindersToCancel(old.get('hd_attacks'), data['hd_attacks'])) cancelReminder(id);
 }
 
 /** Set before the reload that follows an import, so the fresh page can say it

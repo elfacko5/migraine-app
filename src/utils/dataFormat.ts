@@ -44,6 +44,42 @@ export function migrateData(data: DiaryData, target = DATA_VERSION, steps: Migra
   return { kind: 'migrated', from, data: { ...next, [DATA_VERSION_KEY]: String(target) } };
 }
 
+export interface KeyValues {
+  setItem(key: string, value: string): void;
+  removeItem(key: string): void;
+}
+
+/** Writes migrated data over the old, all or nothing: a write that fails (a
+ *  full browser storage) puts the old values back and throws. The version
+ *  stamp goes last, so a cut-off run never reads as current. */
+export function writeMigrated(kv: KeyValues, old: DiaryData, next: DiaryData): void {
+  const changed = Object.keys(next).filter((k) => k !== DATA_VERSION_KEY && old[k] !== next[k]);
+  const removed = Object.keys(old).filter((k) => !(k in next));
+  try {
+    for (const k of removed) kv.removeItem(k);
+    for (const k of changed) kv.setItem(k, next[k]);
+    kv.setItem(DATA_VERSION_KEY, next[DATA_VERSION_KEY]);
+  } catch (err) {
+    // Added keys go first, to make room for the old values.
+    for (const k of changed) if (!(k in old)) kv.removeItem(k);
+    for (const k of [...removed, ...changed, DATA_VERSION_KEY]) if (k in old) kv.setItem(k, old[k]);
+    if (!(DATA_VERSION_KEY in old)) kv.removeItem(DATA_VERSION_KEY);
+    throw err;
+  }
+}
+
+/** The reminders an import has to cancel: attacks that were here and are gone,
+ *  ended, or have reminders off in the backup. An ongoing one that comes back
+ *  keeps its reminder, since nothing at launch would set it again. */
+export function remindersToCancel(oldAttacks: string | undefined, newAttacks: string | undefined): number[] {
+  type A = { id?: unknown; end?: unknown; notificationConfig?: { enabled?: unknown } };
+  const list = (raw: string | undefined): A[] => {
+    try { const v = JSON.parse(raw ?? '[]'); return Array.isArray(v) ? v : []; } catch { return []; }
+  };
+  const keep = new Set(list(newAttacks).filter((a) => a?.end === null && a.notificationConfig?.enabled === true).map((a) => a.id));
+  return list(oldAttacks).map((a) => a?.id).filter((id): id is number => typeof id === 'number' && !keep.has(id));
+}
+
 type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v);
 const isStrings = (v: unknown) => Array.isArray(v) && v.every((s) => typeof s === 'string');

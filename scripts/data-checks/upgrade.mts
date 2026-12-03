@@ -4,7 +4,7 @@
 // There is no version 2 yet, so the upgrade runs a stand-in step. When a real
 // one is added to MIGRATIONS, run it here on `v1` too.
 import assert from 'node:assert/strict';
-import { DATA_VERSION, DATA_VERSION_KEY, MIGRATIONS, findBrokenKey, migrateData, type DiaryData } from '../../src/utils/dataFormat.ts';
+import { DATA_VERSION, DATA_VERSION_KEY, MIGRATIONS, findBrokenKey, migrateData, remindersToCancel, writeMigrated, type DiaryData } from '../../src/utils/dataFormat.ts';
 import { keepSafeCard } from '../../src/utils/keepSafe.ts';
 import { library } from '../med-checks/seed.mts';
 
@@ -40,6 +40,25 @@ for (const [key, bad] of [
   ['hd_attacks', '{"a":1}'], ['hd_attacks', '[{"id":1}]'], ['hd_attacks', '[{'],
   ['hd_triggers', '[1]'], ['hd_medications', '[]'], ['hd_notification_default', 'null'],
 ]) assert.equal(findBrokenKey({ ...v1, [key]: bad }), key, `${key} = ${bad} is refused`);
+
+// A write that fails part way leaves the old data exactly as it was.
+{
+  const old: DiaryData = { hd_a: '1', hd_b: '2', hd_gone: '3' };
+  const held = new Map(Object.entries(old));
+  let fail = true;
+  const kv = {
+    setItem(k: string, v: string) { if (fail && k === 'hd_b') { fail = false; throw new Error('full'); } held.set(k, v); },
+    removeItem(k: string) { held.delete(k); },
+  };
+  assert.throws(() => writeMigrated(kv, old, { hd_a: 'x', hd_new: 'y', hd_b: 'z', [DATA_VERSION_KEY]: '2' }));
+  assert.deepEqual(Object.fromEntries(held), old);
+}
+
+const att = (id: number, end: string | null, enabled = true) => ({ id, end, notificationConfig: { enabled } });
+assert.deepEqual(
+  remindersToCancel(JSON.stringify([att(1, null), att(2, null), att(3, null), att(4, null)]),
+    JSON.stringify([att(1, null), att(2, '2026-01-01'), att(3, null, false)])),
+  [2, 3, 4], 'an ongoing attack the backup brings back keeps its reminder');
 
 const now = Date.parse('2026-12-03T00:00:00Z');
 const day = 86_400_000;
