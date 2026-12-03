@@ -946,6 +946,7 @@ export function DataPanel({ onClose, attackCount, checkInCount, medCount, remind
         onConfirm={async () => {
           if (pending) {
             applyBackup(pending.data);
+            clearDamagedNotice();
             // Into the file before the reload, not left to the mirror.
             await flushStore().catch(() => {});
             window.location.reload();

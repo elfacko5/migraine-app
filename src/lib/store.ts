@@ -278,8 +278,10 @@ export async function initStore(): Promise<void> {
   // (Not after moving a damaged file aside: that file is kept, so a fresh
   // one can't overwrite anything.)
   const lostWithEmptyMirror = !file && !unreadable && !movedAside && mirror.size === 0 && made;
-  if (movedAside && !file && mirror.size === 0) {
-    void Preferences.set({ key: DAMAGED_KEY, value: '1' }).catch(() => {});
+  // Only when the branch that starts a new file is the one taken: with
+  // another file unreadable the session locks instead and recovers later.
+  if (movedAside && !file && !unreadable && mirror.size === 0) {
+    await Preferences.set({ key: DAMAGED_KEY, value: '1' }).catch(() => {});
     damagedNotice = true;
   } else {
     try { damagedNotice = (await Preferences.get({ key: DAMAGED_KEY })).value === '1'; } catch { /* none */ }
