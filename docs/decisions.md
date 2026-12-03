@@ -2733,3 +2733,12 @@ One read of the user-facing strings for anything that concludes about health or 
 - **Import is a true replace.** It said "replaces" but left keys the file didn't have.
 - **Data version and migrations** exist before 1.0 so 1.1 has something to upgrade from. Rules in `data-model.md`.
 
+
+## First run: two screens, then Today (2026-12-03)
+
+The six-screen onboarding draft (three intro slides, medicines, monthly guides, "You're set") was cut to **Welcome → Your medicines (optional) → Today** (`src/components/Onboarding.tsx`). Why: people often install during or just after an attack, and six taps before any value is too many; the intro slides explained what Today's, Logs' and Insights' empty states already explain; the "see what actually helps" slide implied a drug worked (supportive, not diagnostic).
+
+- **Welcome** gives three equal ways out: *Get started*, *Having an attack? Log it now* (opens the live log), *Restore from a backup* (opens Settings → Data, the existing import). The privacy line ("Stays on this phone. No account.") is here, not buried on a third slide. Restore matters because the diary only lives on the device: a reinstall lands here.
+- **Not in onboarding:** monthly guides (asked for from Insights, when there are doses to count), the notification prompt (at the first logged attack, as before), a "You're set" screen (close to congratulation), and a FAB tip (Today's empty state already has the Log an attack button; two calls to the same action was the draft's weakness).
+- **Shown only** when `hd_onboarded` is unset *and* the diary holds no attacks and no medicines, decided once at launch. Existing users and restored diaries never see it.
+- A layer at z-40 inside the app root (never `fixed`), so every `Sheet` (z-50) opens above it and the real flows are reused.

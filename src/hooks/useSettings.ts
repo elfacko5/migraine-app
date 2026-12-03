@@ -12,6 +12,7 @@ const THEME_KEY = 'hd_theme';
 const FONT_KEY = 'hd_font';
 const ATTACK_AUTO_KEY = 'hd_attack_mode_auto';
 const SYSTEM_TEXT_KEY = 'hd_system_text';
+const ONBOARDED_KEY = 'hd_onboarded';
 const VALID: TextScale[] = ['xs', 'sm', 'md', 'lg', 'xl'];
 
 function applyScale(scale: TextScale, system = false) {
@@ -156,6 +157,15 @@ export function useSettings() {
     return on;
   });
 
+  // First-run welcome has been passed (any of its three ways out). A diary
+  // that already holds attacks or medicines never sees it, so existing users
+  // don't need the key.
+  const [onboarded, setOnboardedState] = useState<boolean>(() => loadFlag(ONBOARDED_KEY));
+  const finishOnboarding = useCallback(() => {
+    try { store.setItem(ONBOARDED_KEY, 'true'); } catch { /* ignore */ }
+    setOnboardedState(true);
+  }, []);
+
   const setTextScale = useCallback((scale: TextScale) => {
     applyScale(scale, systemText);
     try { store.setItem(SCALE_KEY, scale); } catch { /* ignore */ }
@@ -200,5 +210,6 @@ export function useSettings() {
   return {
     textScale, setTextScale, brightness, setBrightness, theme, setTheme, attackMode, setAttackMode,
     font, setFont, attackModeAuto, setAttackModeAuto, systemText, setSystemText,
+    onboarded, finishOnboarding,
   };
 }

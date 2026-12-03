@@ -55,6 +55,7 @@ import { MedicationsView } from './components/MedicationsView';
 import { GuidesView } from './components/GuidesView';
 import { EditMedicationForm } from './components/EditMedicationForm';
 import { AddMedicationWizard } from './components/AddMedicationWizard';
+import { Onboarding } from './components/Onboarding';
 import { Toast } from './components/Toast';
 import { IMPORTED_FLAG, DELETED_FLAG } from './utils/backup';
 import { AttackModePill } from './components/AttackModePill';
@@ -149,7 +150,16 @@ export default function App() {
   const {
     textScale, setTextScale, brightness, theme, setTheme, attackMode, setAttackMode,
     font, setFont, attackModeAuto, setAttackModeAuto, systemText, setSystemText,
+    onboarded, finishOnboarding,
   } = useSettings();
+
+  // First run: decided once at launch, so adding a medicine inside it doesn't
+  // close it. A diary that already holds anything skips it (existing users,
+  // and anyone who restored a backup).
+  const [showOnboarding, setShowOnboarding] = useState(
+    () => !onboarded && attacks.length === 0 && medications.length === 0,
+  );
+  const leaveOnboarding = useCallback(() => { finishOnboarding(); setShowOnboarding(false); }, [finishOnboarding]);
 
   // Mirrors what the home-screen widget shows out to the App Group. Watches
   // the data rather than the writers, so no future save path can forget it.
@@ -1035,6 +1045,16 @@ export default function App() {
           />
         )}
       </Sheet>
+
+      {showOnboarding && (
+        <Onboarding
+          medications={medications}
+          onLogNow={() => { leaveOnboarding(); setLogPast(false); setLogSheetOpen(true); }}
+          onRestore={() => { leaveOnboarding(); setTab('profile'); setProfileSheet('data'); }}
+          onAddMedicine={() => setMedEditor({ isNew: true })}
+          onDone={leaveOnboarding}
+        />
+      )}
 
       <Toast message={toastMessage} onDone={() => setToastMessage(null)} lift={attackMode} />
 

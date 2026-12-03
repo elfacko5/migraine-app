@@ -40,6 +40,7 @@ interface Attack {
 | `hd_notification_default` | `NotificationConfig` | Saved notification preference |
 | `hd_text_scale` / `hd_theme` / `hd_attack_mode` / `hd_brightness` / `hd_font` | settings | UI preferences |
 | `hd_attack_mode_auto` / `hd_system_text` | `boolean` | Auto attack mode / follow iPhone text size |
+| `hd_onboarded` | `boolean` | First-run welcome passed (`useSettings`); see decisions.md, "First run" |
 
 All reads/writes through hooks (`useAttacks`, `useUserPrefs`, `useMedications`, `useSettings`, `useHit6`), and the hooks through **`store`** (`src/lib/store.ts`) — never `localStorage` directly for an `hd_` key. **`RETIRED_ENTRIES`** (`src/utils/retired.ts`) is the only way to remove a junk entry — applied on every list path and in stats aggregates. Export/import via `src/utils/backup.ts`; `hd_last_export` is left out of both.
 
