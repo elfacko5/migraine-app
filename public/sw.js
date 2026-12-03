@@ -11,8 +11,8 @@ function scheduleReminder(attackId, delayMs, title, body) {
     pendingTimers.delete(attackId);
     await self.registration.showNotification(title ?? "How's your attack?", {
       body: body ?? 'Tap to add an update.',
-      icon: '/favicon.svg',
-      badge: '/favicon.svg',
+      icon: '/icons/icon-192.png',
+      badge: '/icons/icon-192.png',
       data: { attackId },
       actions: [
         { action: 'update', title: 'Something changed' },

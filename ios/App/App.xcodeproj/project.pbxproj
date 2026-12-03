@@ -20,6 +20,7 @@
 		65972C3CF8AF3D6BFAE23B5E /* LiddDatePickerPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = A4E353B78B483C5D63E57C62 /* LiddDatePickerPlugin.swift */; };
 		6F1ECC111F9C47985F6A0691 /* Lexend-Medium.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 92F54867932B4E01F10AA58E /* Lexend-Medium.ttf */; };
 		708C611B1A22C5418379E58F /* LiddWidgetPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = FC993669704F9E63A6EEBC9E /* LiddWidgetPlugin.swift */; };
+		70C93A68BF5E1BE227C81A52 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 18B990D06B10163B6DE00E8B /* PrivacyInfo.xcprivacy */; };
 		90CF370EF999EA6353709853 /* LiddBridgeViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 278C1C4280D3E6C13CAEEAA7 /* LiddBridgeViewController.swift */; };
 		98F9E050C89B1250B0AC3F86 /* LogMigraineIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A7FF7AFA6F4F54EDD299108 /* LogMigraineIntent.swift */; };
 		A084ECDBA7D38E1E42DFC39D /* Pods_App.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = AF277DCFFFF123FFC6DF26C7 /* Pods_App.framework */; };
@@ -30,6 +31,7 @@
 		DEFFA894B943E63641890DFE /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = ECB84131DAE17B8E33BDC552 /* Foundation.framework */; };
 		E3BFE283E1D7AA13AE7E052A /* NotificationActionHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 30BF5CBA9C4407A0FAC92CC7 /* NotificationActionHandler.swift */; };
 		E3E3B1AD9541DB5CD6541442 /* LiddWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = A8AF1026D4CCB388282A1408 /* LiddWidget.swift */; };
+		EEA87DA3272233BB1F600C95 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 43A58A4132BF35647A9A23AB /* PrivacyInfo.xcprivacy */; };
 		F89699CE74407894A73C9FE0 /* Lexend-SemiBold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = BE55AA943B7B538A0A5EEB78 /* Lexend-SemiBold.ttf */; };
 /* End PBXBuildFile section */
 
@@ -59,10 +61,12 @@
 
 /* Begin PBXFileReference section */
 		176ECAE76EF4AB338158062C /* LiddWidget.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = LiddWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		18B990D06B10163B6DE00E8B /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; includeInIndex = 1; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		278C1C4280D3E6C13CAEEAA7 /* LiddBridgeViewController.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LiddBridgeViewController.swift; sourceTree = "<group>"; };
 		2FAD9762203C412B000D30F8 /* config.xml */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = config.xml; sourceTree = "<group>"; };
 		30BF5CBA9C4407A0FAC92CC7 /* NotificationActionHandler.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = NotificationActionHandler.swift; sourceTree = "<group>"; };
 		338B2A24A804357163524478 /* LiddMark@3x.png */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = image.png; path = "LiddMark@3x.png"; sourceTree = "<group>"; };
+		43A58A4132BF35647A9A23AB /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; includeInIndex = 1; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		4A7FF7AFA6F4F54EDD299108 /* LogMigraineIntent.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LogMigraineIntent.swift; sourceTree = "<group>"; };
 		50379B222058CBB4000EE86E /* capacitor.config.json */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.json; path = capacitor.config.json; sourceTree = "<group>"; };
 		504EC3041FED79650016851F /* App.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = App.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -133,6 +137,7 @@
 				A3A9A5EFF2F4A773694F7F62 /* Lexend-Regular.ttf */,
 				92F54867932B4E01F10AA58E /* Lexend-Medium.ttf */,
 				BE55AA943B7B538A0A5EEB78 /* Lexend-SemiBold.ttf */,
+				43A58A4132BF35647A9A23AB /* PrivacyInfo.xcprivacy */,
 			);
 			name = LiddWidget;
 			path = LiddWidget;
@@ -185,6 +190,7 @@
 				FC993669704F9E63A6EEBC9E /* LiddWidgetPlugin.swift */,
 				278C1C4280D3E6C13CAEEAA7 /* LiddBridgeViewController.swift */,
 				A4E353B78B483C5D63E57C62 /* LiddDatePickerPlugin.swift */,
+				18B990D06B10163B6DE00E8B /* PrivacyInfo.xcprivacy */,
 			);
 			path = App;
 			sourceTree = "<group>";
@@ -287,6 +293,7 @@
 				504EC30D1FED79650016851F /* Main.storyboard in Resources */,
 				2FAD9763203C412B000D30F8 /* config.xml in Resources */,
 				D61FDA7DE4113C5F4CA3A62B /* reminder.wav in Resources */,
+				70C93A68BF5E1BE227C81A52 /* PrivacyInfo.xcprivacy in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -299,6 +306,7 @@
 				CB6C321871414D10EC3F417F /* Lexend-Regular.ttf in Resources */,
 				6F1ECC111F9C47985F6A0691 /* Lexend-Medium.ttf in Resources */,
 				F89699CE74407894A73C9FE0 /* Lexend-SemiBold.ttf in Resources */,
+				EEA87DA3272233BB1F600C95 /* PrivacyInfo.xcprivacy in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

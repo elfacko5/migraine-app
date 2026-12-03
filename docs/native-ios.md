@@ -67,3 +67,9 @@ The gem is installed via `gem install xcodeproj`. Scripts that use it live in `s
 ## Deployment target
 
 iOS 15.0. This is the floor for App Intents (iOS 16) but the intent code is guarded with `@available(iOS 16, *)`. The 15.0 target keeps the WebView baseline reasonable — WKWebView on 15 supports all JS/CSS features the app uses.
+
+## Launch screen, icons, privacy manifests (2026-12-03)
+
+- **Launch screen, web view and first HTML paint are all the dark surface `#1b1a18`** (`LaunchScreen.storyboard`, the Splash images, `ios.backgroundColor` in `capacitor.config.ts`, an inline style in `index.html`). Without the web view colour a white screen followed the launch screen. Simulator recordings still show a pure-black frame at the start, and **the logo wasn't seen in them: check on a phone**.
+- PWA icons are in `public/icons/`, resized from `assets/icon.png`; regenerate them if the icon changes.
+- `PrivacyInfo.xcprivacy` in `App/` and `LiddWidget/`: no tracking, nothing collected; `UserDefaults` (app and app group) and file timestamps. Update it with any new required-reason API.

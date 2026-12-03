@@ -15,6 +15,9 @@ const config: CapacitorConfig = {
     // router. Setting this back to true disables the native handling of the
     // "No change" and "Snooze" reminder buttons.
     handleApplicationNotifications: false,
+    // The web view's own colour before the page paints: without it the launch
+    // screen is followed by a white screen. Dark surface, as the launch screen.
+    backgroundColor: '#1b1a18',
   },
   plugins: {
     Keyboard: {
