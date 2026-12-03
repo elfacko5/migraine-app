@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Medication } from '../types';
 import { medLabel } from '../utils/medResolve';
+import { useModalStack } from './modalStack';
 
 interface Props {
   medications: Medication[];
@@ -27,10 +28,15 @@ const CIRCLE_BUTTON = 'flex size-target shrink-0 items-center justify-center rou
 export function Onboarding({ medications, onLogNow, onRestore, onAddMedicine, onDone }: Props) {
   const [step, setStep] = useState<'welcome' | 'meds'>('welcome');
   const headingRef = useRef<HTMLHeadingElement>(null);
+  // Joins the shared overlay stack so the app behind is inert: `aria-modal`
+  // alone isn't honoured by VoiceOver in the WKWebView (see modalStack.ts).
+  // Mounted only while shown, so it is always open while it exists.
+  const rootRef = useRef<HTMLDivElement>(null);
+  useModalStack(true, rootRef);
   useEffect(() => { headingRef.current?.focus({ preventScroll: true }); }, [step]);
 
   return (
-    <div className="absolute inset-0 z-40 flex flex-col bg-bg-base" role="dialog" aria-modal="true" aria-labelledby="onboarding-title">
+    <div ref={rootRef} data-sheet="" inert={false} className="absolute inset-0 z-40 flex flex-col bg-bg-base" role="dialog" aria-modal="true" aria-labelledby="onboarding-title">
       <div
         className="flex min-h-[4.25rem] items-center px-3 py-3"
         style={{ paddingTop: 'calc(0.75rem + env(safe-area-inset-top))' }}
