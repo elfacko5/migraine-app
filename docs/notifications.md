@@ -40,3 +40,8 @@ Diagnosing that took measuring rather than reasoning, and the measurements ruled
 ## Why the app owns the `UNUserNotificationCenter` delegate
 
 - **It owns the `UNUserNotificationCenter` delegate, and has to.** Apple's contract is that the delegate is set before launch finishes or a response that launched the app is never delivered; Capacitor's `NotificationRouter` installs itself from `CapacitorBridge.init`, which runs in `CAPBridgeViewController.loadView()` — later than that. So `ios.handleApplicationNotifications: false` in `capacitor.config.ts` keeps Capacitor's hands off, `AppDelegate` installs the handler during launch, and the handler forwards `willPresent` and every response back to Capacitor's router by hand. **Removing that config flag silently disables all of this**, since Capacitor would take the delegate back — and so does a stale bundle: the generated `ios/App/App/capacitor.config.json` is gitignored, so a fresh clone needs a `cap copy` before any of it takes effect.
+
+## Permission refused (2026-12-03)
+
+Settings → Reminders (also reached from Data) shows an amber `StatusNotice` when reminders are on but permission is `denied`, or the browser has no notifications. It says where to turn them on, and re-reads on return to the app. Nothing while undecided: permission is asked at the first attack that needs a reminder.
+

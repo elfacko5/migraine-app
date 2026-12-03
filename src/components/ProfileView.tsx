@@ -6,7 +6,7 @@ import { AttackCard } from './AttackCard';
 import { exportData, lastExportAt, readBackupFile, IMPORTED_FLAG, applyBackup, requestDeleteAndReload, type ParsedBackup, type BackupProblem } from '../utils/backup';
 import { Capacitor } from '@capacitor/core';
 import { clearDamagedNotice, flushStore, hasDamagedNotice } from '../lib/store';
-import { StatusNotice, FileWarningMark, UpdateMark } from './StatusNotice';
+import { StatusNotice, FileWarningMark, BellOffMark, UpdateMark } from './StatusNotice';
 import { ConfirmDialog } from './ConfirmDialog';
 import { ProfileSubPage } from './ProfileSubPage';
 import { SegmentedControl } from './SegmentedControl';
@@ -682,6 +682,47 @@ function ReminderDiagnostics() {
 }
 
 /**
+ * Reminders are on in Lidd but the phone or browser won't show them
+ * (2026-12-03). Without this, check-ins just never arrive. Nothing is shown
+ * while permission is undecided: it is asked the first time a reminder is
+ * needed. Read again on every return to the app, since the fix is made in
+ * another one.
+ */
+function RemindersBlocked() {
+  const [perm, setPerm] = useState<string | null>(null);
+
+  useEffect(() => {
+    const read = () => { void notificationPermission().then(setPerm); };
+    const onVisible = () => { if (document.visibilityState === 'visible') read(); };
+    read();
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('focus', read);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('focus', read);
+    };
+  }, []);
+
+  if (perm === 'denied') {
+    return (
+      <StatusNotice icon={<BellOffMark />} title="Notifications are off for Lidd">
+        {Capacitor.isNativePlatform()
+          ? 'Check-ins can’t reach you. To turn them on, open iPhone Settings, then Notifications, then Lidd.'
+          : 'Check-ins can’t reach you. To turn them on, allow notifications for this site in your browser’s settings.'}
+      </StatusNotice>
+    );
+  }
+  if (perm === 'unsupported') {
+    return (
+      <StatusNotice icon={<BellOffMark />} title="This browser can’t show reminders">
+        Check-ins won’t arrive here. You can still add an update at any time.
+      </StatusNotice>
+    );
+  }
+  return null;
+}
+
+/**
  * Settings → Reminders (2026-10-28). The check-in reminder default, moved here
  * from the last step of the logging wizard — the same `NotificationSettings`
  * control writing the same `hd_notification_default`, so this is a relocation
@@ -700,6 +741,7 @@ export function RemindersPanel({ value, onChange, onClose }: {
         <p className="text-sm text-text-secondary">
           While an attack is open, a reminder asks how it's going, so the diary has a reading every so often. Applies to attacks from now on.
         </p>
+        {value.enabled && <RemindersBlocked />}
         <NotificationSettings value={value} onChange={onChange} />
         {/* Moved here from Data (2026-11-25): the v4 Data board has no room
             for it, and it is about reminders. A read of the OS queue, not a
