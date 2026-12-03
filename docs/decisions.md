@@ -2716,3 +2716,7 @@ Sunny's call, from the phone. Live asked no symptoms, reliefs or Felt like (the 
 ## Text stays at 150% for launch (2026-12-03)
 
 **Sunny's call: 150% is fine; 200% is not needed for v1.** This closes P4 item 13 ("Text scale caps at 150%; WCAG 1.4.4 asks 200%") for the release. The app knowingly doesn't meet WCAG 1.4.4 at 200%; `docs/palette.md` already records that. Revisit if a user asks for larger text, or if the app goes somewhere accessibility conformance is required.
+
+## Wording pass: report, don't conclude (2026-12-03)
+
+One read of the user-facing strings for anything that concludes about health or advises: Insights' notes and section captions, the medication card and Guides, Today's cards, the log/update/end flows, the widget, notification actions and the Siri dialog. **Nothing needed changing** after the 2026-12-02 removals. What remains states counts and the guideline number, says what a figure does and doesn't count ("This counts use, not whether it helped", "Not something shown to bring one on"), and points to a doctor or pharmacist ("worth raising with your doctor rather than acting on alone", "Check these with your doctor"). Guides' "Guideline days a month before overuse can start" stays: it is the guideline itself, which Sunny kept.
