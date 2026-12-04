@@ -1325,14 +1325,14 @@ device end to end.
 
 **P2 — known gaps with decisions already attached**
 
-- **The medication step's Qty row overflows in attack mode** (found
+- ~~**The medication step's Qty row overflows in attack mode**~~ **Gone by 2026-11-24**: the Qty pills became a −/+ stepper whose row wraps (`DoseRow` in `MedicationEntry`). Original note: (found
   2026-10-29, in the phase 3 baseline screenshots). Attack mode's 20px body
   floor makes each "1 tablet / 2 tablets / 3 tablets" pill wrap to two lines,
   and the three pills plus the "Qty:" label no longer fit 390px: "3 tablets"
   runs off the right edge (`attack-md__42-log-step3` in `.phase3-screens/`).
   The row is a non-wrapping `flex` in `MedicationInput`. Not fixed in phase 3,
   which must not move pixels; the likely fix is `flex-wrap` on the row.
-- **Six controls are still under 44px at every text size: fix them in phase
+- ~~**Six controls are still under 44px at every text size**~~ **Done 2026-12-04.** Re-measured at 375px: the switch (whole-row `Switch`), the email field (48px), the text-size buttons (52px) and the area Remove (`.tap-44-y`) were already fixed, and the dimming slider no longer exists. Fixed now: every range input is 44px tall (global rule in `index.css`, track still centred), the × on a 2-hour reading takes `.tap-44`, and the `DateTimeField` boxes take `min-h-target` (38→44px, a visible change). Not seen on a real finger. Original note:: fix them in phase
   4, in the package** (Sunny's call, 2026-10-29). The reminders switch
   (`NotificationSettings`, 24px tall), the severity and dimming sliders (16px),
   the email field (42px) and the `DateTimeField` boxes (40px), the text-size

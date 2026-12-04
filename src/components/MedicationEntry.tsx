@@ -528,7 +528,7 @@ function FollowUpRow({ atMs, value, start, onChange }: {
               <button
                 type="button"
                 onClick={() => onChange(null)}
-                className="text-text-secondary hover:text-text-primary transition-colors"
+                className="tap-44 text-text-secondary hover:text-text-primary transition-colors"
                 aria-label="Remove the 2-hour reading"
               >
                 <svg viewBox="0 0 16 16" fill="none" className="h-4 w-4" stroke="currentColor" strokeWidth={2} strokeLinecap="round">

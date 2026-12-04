@@ -775,6 +775,9 @@ h1, h2, h3, h4, h5, h6 {
 /* Smooth range-input track */
 input[type="range"] {
   accent-color: var(--color-accent);
+  /* The track and thumb draw at ~16px; the box is grown to the 44px target
+     so the whole strip takes a drag (2026-12-04). The track stays centred. */
+  min-height: var(--spacing-target);
 }
 
 /* iOS WebKit sizes date/time inputs from their internal field widgets, giving
