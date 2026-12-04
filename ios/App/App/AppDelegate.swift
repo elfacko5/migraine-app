@@ -46,6 +46,9 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     func application(_ app: UIApplication, open url: URL, options: [UIApplication.OpenURLOptionsKey: Any] = [:]) -> Bool {
         // Called when the app was launched with a url. Feel free to add additional processing here,
         // but if you want the App API to support tracking app url opens, make sure to keep this call
+        // The widget's deep link is queued, not handed to the web layer live;
+        // the app's foreground drain opens Add update from the queue.
+        if NotificationActionHandler.shared.recordWidgetURL(url) { return true }
         return ApplicationDelegateProxy.shared.application(app, open: url, options: options)
     }
 

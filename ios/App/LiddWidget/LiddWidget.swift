@@ -486,6 +486,14 @@ struct LiddWidgetView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .overlay(alignment: .bottomTrailing) { LiddMark() }
             .liddContainerBackground()
+            // During an attack a tap opens Add update for it; otherwise the
+            // app just opens. Handled in `AppDelegate` via the reminder queue.
+            .widgetURL(updateURL)
+    }
+
+    private var updateURL: URL? {
+        guard let id = entry.snapshot?.ongoing?.id else { return nil }
+        return URL(string: "lidd://update?attack=\(Int64(id))")
     }
 
     @ViewBuilder

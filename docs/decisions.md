@@ -1504,7 +1504,9 @@ device end to end.
     is half-built. In rough order of value:
     - **Look at the mark on the phone.** Its final bottom-right placement
       landed after the last on-device check. A glance, not a task.
-    - **Deep links.** Tapping the widget only opens the app on whatever tab
+    - ~~**Deep links.**~~ **Done 2026-12-04**, without `@capacitor/app`:
+      the reminder queue carries it (see `docs/widget.md`, "Deep links").
+      Not yet tapped from a real widget. Original note: tapping the widget only opens the app on whatever tab
       it was on. Opening straight to Add update during an attack is the
       obvious gain, and it needs `@capacitor/app`, which isn't installed.
     - **The 24-hour dose count**, dropped from the medication column by

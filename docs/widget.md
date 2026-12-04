@@ -80,7 +80,13 @@ The notification flow handles this better — the user taps "No change" on the n
 
 ## Deep links
 
-Deep links from the widget are **not built**. The widget is display-only. If ever added, they'd use Capacitor's custom URL scheme handler.
+**During an attack, a tap opens Add update for it** (2026-12-04). Otherwise a tap just opens the app.
+
+- `LiddWidgetView` sets `.widgetURL(lidd://update?attack=<id>)` only when the payload has `ongoing`; the id was already in the payload.
+- The `lidd` scheme is registered in `App/Info.plist` (`CFBundleURLTypes`).
+- `AppDelegate`'s `open url` hands it to `NotificationActionHandler.recordWidgetURL`, which queues the same `update` answer as the reminder's "Something changed" button. `App.tsx`'s drain opens the sheet. **No `@capacitor/app`**: a live event is the path that failed for reminders, and the queue already survives a cold launch.
+- If the app is already in front there's no visibility change, so the handler also dispatches a window `focus` event to make the drain run now.
+- Checked on the simulator with `simctl openurl`, cold and already-open: Add update opened for the attack both times. **Not yet tapped from a real widget on a phone.**
 
 ## Build and run
 

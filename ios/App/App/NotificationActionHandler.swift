@@ -130,6 +130,32 @@ final class NotificationActionHandler: NSObject, UNUserNotificationCenterDelegat
         ])
     }
 
+    /// The widget's tap during an attack (`lidd://update?attack=<id>`, set in
+    /// `LiddWidgetView`). Queued as the same "update" answer the reminder's
+    /// "Something changed" button gives, so the web layer opens Add update by
+    /// the one path already proven against a cold launch. Returns false for
+    /// any other URL, which then goes on to Capacitor.
+    func recordWidgetURL(_ url: URL) -> Bool {
+        guard url.scheme == "lidd", url.host == "update",
+              let raw = URLComponents(url: url, resolvingAgainstBaseURL: false)?
+                .queryItems?.first(where: { $0.name == "attack" })?.value,
+              let attackId = Int64(raw) else { return false }
+        appendPendingAction([
+            "attackId": NSNumber(value: attackId),
+            "time": Self.timestamp.string(from: Date()),
+            "action": "update",
+            "rescheduled": false
+        ])
+        // If the web layer is already in front it won't see a visibility
+        // change, so tell it to look now. `App.tsx` drains on window focus.
+        // Nothing depends on this arriving: a cold launch drains anyway.
+        if let root = (UIApplication.shared.delegate as? AppDelegate)?.window?.rootViewController,
+           let webView = Self.bridgeViewController(in: root)?.bridge?.webView {
+            webView.evaluateJavaScript("window.dispatchEvent(new Event('focus'))")
+        }
+        return true
+    }
+
     /// Re-queues the delivered reminder under its own id, which replaces any
     /// pending copy rather than stacking a second one — the same guarantee the
     /// web layer gets from `notifId()` being deterministic.
